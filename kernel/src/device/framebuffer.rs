@@ -163,6 +163,19 @@ impl Framebuffer {
     /// Scroll the framebuffer content up by the specified number of lines.
     /// The freed space at the bottom is cleared to black.
     pub fn scroll_up(&mut self, lines: usize) {
-        todo!("framebuffer::scroll_up() not implemented yet");
+        if lines >= self.height {
+            self.clear();
+            return;
+        }
+
+        let bytes_lost = self.pitch * lines;
+        let bytes_copied = self.pitch * self.height - bytes_lost;
+        let src = self.address + bytes_lost as u64;
+        let dst = self.address;
+        let end = (self.address + bytes_copied as u64) as *mut u8;
+        unsafe {
+            core::ptr::copy(src as *const u8, dst as *mut u8, bytes_copied);
+            end.write_bytes(0, bytes_lost);
+        }
     }
 }

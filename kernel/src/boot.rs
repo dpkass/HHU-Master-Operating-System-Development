@@ -19,6 +19,7 @@
 
 use log::{debug, error, info};
 use uefi::mem::memory_map::MemoryMapOwned;
+use crate::demo::lesson1::text_demo;
 use crate::device::framebuffer::Framebuffer;
 use crate::device::serial::COM1;
 use crate::device::terminal;
@@ -82,7 +83,7 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
     unsafe { load_gdt(); }
 
     // TODO: Call your demo code here.
-    log::info!("The screen resolution is {}x{}!", framebuffer_info.width as usize, framebuffer_info.height as usize);
+    text_demo();
 
     // Endless loop, as we cannot return from main().
     loop {}

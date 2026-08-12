@@ -10,7 +10,13 @@ use crate::device::terminal::terminal;
 
 /// A simple text demo, displaying formatted numbers.
 pub fn text_demo() {
-    todo!("lesson1::text_demo() not implemented yet");
+    println!("Text Demo:");
+    println!("");
+    println!("| dec | hex | bin   |");
+    println!("|-----|-----|-------|");
+    for i in 0..17 {
+        println!("| {0:>3} | {0:>3x} | {0:>5b} |", i);
+    }
 }
 
 /// A simple keyboard demo, displaying the events of key presses and releases.
