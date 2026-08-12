@@ -88,6 +88,7 @@ dependencies = [ "image", "ovmf" ]
 [tasks.ovmf]
 command = "wget"
 args = [ "-N", "${OVMF_URL}" ]
+condition = { files_not_exist = [ "${CARGO_MAKE_WORKSPACE_WORKING_DIRECTORY}/RELEASEX64_OVMF.fd" ] }
 
 # Create the bootable HeineOS disk image using Towboot.
 # This task depends on the "link-members" task to ensure the kernel is built before creating the image.
