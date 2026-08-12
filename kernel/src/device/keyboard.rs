@@ -137,11 +137,24 @@ impl Keyboard {
         }
     }
 
+    fn read_keyboard_control(&mut self) -> KeyboardStatus {
+        let raw_status = unsafe { self.control_port.inb() };
+        KeyboardStatus::from_bits_truncate(raw_status)
+    }
+
     /// If a byte is available from the keyboard, read and decode it.
     /// If a complete key event has been decoded, it is returned.
     /// If no byte is available or the key event is not complete yet, None is returned.
     fn try_read_next_byte(&mut self) -> Option<KeyEvent> {
-        todo!("keyboard::try_read_next_byte() not implemented yet");
+        if self.read_keyboard_control()
+            .contains(KeyboardStatus::OUTPUT_BUFFER_FULL) {
+            let byte = unsafe { self.data_port.inb() };
+            if self.decode_byte(byte) {
+                return Some(self.gather);
+            }
+        }
+
+        None
     }
 
     /// Poll the keyboard for the next key event (press or release).
@@ -150,14 +163,25 @@ impl Keyboard {
     /// CAUTION: This function must not be used anymore, once the keyboard interrupt handler is active,
     /// because it directly reads from the keyboard controller and thus interferes with the interrupt handler.
     pub fn poll_key_event(&mut self) -> KeyEvent {
-        todo!("keyboard::poll_key_event() not implemented yet");
+        loop {
+            if let Some(event) = self.try_read_next_byte() {
+                return event;
+            }
+
+            core::hint::spin_loop();
+        }
     }
 
     /// Poll the keyboard for the next key press event.
     /// This function blocks until a key press event has been received and decoded,
     /// discarding any key release events.
     pub fn poll_key_press(&mut self) -> KeyEvent {
-        todo!("keyboard::poll_key_press() not implemented yet");
+        loop {
+            let event = self.poll_key_event();
+            if event.pressed() {
+                return event;
+            }
+        }
     }
 
     /// Set the repeat rate of the keyboard (determined by the speed and delay).
@@ -169,12 +193,59 @@ impl Keyboard {
     /// Valid values are between 0 (minimum delay) and 3 (maximum delay).
     /// 0 = 250ms, 1 = 500ms, 2 = 750ms, 3 = 1000ms
     pub fn set_repeat_rate(&mut self, delay: u8, speed: u8) {
-        todo!("keyboard::set_repeat_rate() not implemented yet");
+        let effective_delay = delay.min(0b11);
+        let effective_speed = speed.min(0b11111);
+        self.configure_data(KeyboardCommand::SetSpeed, effective_delay << 5 | effective_speed);
     }
 
     /// Turn on or off the specified keyboard LED.
     fn set_led(&mut self, led: LedStatus, on: bool) {
-        todo!("keyboard::set_led() not implemented yet");
+        self.leds.set(led, on);
+        self.configure_data(KeyboardCommand::SetLed, self.leds.bits());
+    }
+
+    fn configure_data(&mut self, command: KeyboardCommand, param: u8) {
+        let action = match command {
+            KeyboardCommand::SetSpeed => "set repeat rate",
+            KeyboardCommand::SetLed => "set LED state",
+            _ => panic!("Invalid Keyboard Command"),
+        };
+
+        self.wait_for_input_free();
+
+        unsafe { self.data_port.outb(command as u8); }
+
+        if !self.verify_ack() {
+            log::warn!("Failed to {}. Keyboard did not return ACK.", action);
+            return;
+        }
+        self.wait_for_input_free();
+
+        unsafe { self.data_port.outb(param); }
+        if !self.verify_ack() {
+            log::warn!("Failed to verify {}. Keyboard did not return ACK.", action);
+            return;
+        }
+    }
+
+    fn wait_for_input_free(&mut self) {
+        while self.read_keyboard_control()
+            .contains(KeyboardStatus::INPUT_BUFFER_FULL) {
+            core::hint::spin_loop();
+        }
+    }
+
+    fn wait_for_output_full(&mut self) {
+        while !self.read_keyboard_control()
+            .contains(KeyboardStatus::OUTPUT_BUFFER_FULL) {
+            core::hint::spin_loop();
+        }
+    }
+
+    fn verify_ack(&mut self) -> bool {
+        self.wait_for_output_full();
+        let raw_data = unsafe { self.data_port.inb() };
+        raw_data == KeyboardResponse::Ack as u8
     }
 
     /// Decode a single byte from the keyboard.

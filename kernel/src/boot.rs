@@ -19,7 +19,7 @@
 
 use log::{debug, error, info};
 use uefi::mem::memory_map::MemoryMapOwned;
-use crate::demo::lesson1::text_demo;
+use crate::demo::lesson1::{keyboard_demo, text_demo};
 use crate::device::framebuffer::Framebuffer;
 use crate::device::serial::COM1;
 use crate::device::terminal;
@@ -84,6 +84,7 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
 
     // TODO: Call your demo code here.
     text_demo();
+    keyboard_demo();
 
     // Endless loop, as we cannot return from main().
     loop {}
