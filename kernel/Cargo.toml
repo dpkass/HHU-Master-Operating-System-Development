@@ -6,6 +6,8 @@ edition = "2024"
 [lib]
 crate-type = ["staticlib"]
 path = "src/boot.rs"
+test = false
+doctest = false
 
 [dependencies]
 bitflags = "2.11.0"
