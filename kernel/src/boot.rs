@@ -19,11 +19,14 @@
 
 use log::{debug, error, info};
 use uefi::mem::memory_map::MemoryMapOwned;
-use crate::demo::lesson1::{keyboard_demo, text_demo};
+use crate::allocator::global;
 use crate::device::framebuffer::Framebuffer;
 use crate::device::serial::COM1;
 use crate::device::terminal;
 use crate::logger::Logger;
+use crate::demo::lesson2;
+
+extern crate alloc;
 
 #[macro_use]
 mod device;
@@ -31,6 +34,8 @@ mod library;
 mod logger;
 mod multiboot;
 mod demo;
+mod allocator;
+mod consts;
 
 unsafe extern "C" {
     fn load_gdt();
@@ -83,8 +88,8 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
     unsafe { load_gdt(); }
 
     // TODO: Call your demo code here.
-    text_demo();
-    keyboard_demo();
+    global::init_allocator(consts::heap_start(), consts::HEAP_SIZE);
+    lesson2::heap_demo();
 
     // Endless loop, as we cannot return from main().
     loop {}

@@ -6,19 +6,28 @@
  * License: GPLv3
  */
 
+use crate::allocator;
 use alloc::boxed::Box;
 use alloc::vec::Vec;
-use crate::allocator;
-use crate::device::key::Scancode;
-use crate::device::keyboard::KEYBOARD;
-use crate::device::speaker;
-use crate::device::speaker::SPEAKER;
-use crate::device::terminal::terminal;
 
 /// A simple heap demo, allocating and freeing memory on the heap.
 /// The allocator state is dumped before and after each operation.
 pub fn heap_demo() {
-    todo!("lesson2::heap_demo() is not implemented yet.")
+    allocator::global::dump_free_list();
+    log::info!("Allocating Box");
+    let num = Box::new(42);
+    allocator::global::dump_free_list();
+    log::info!("Allocating empty vec");
+    let mut vec1 = Vec::new();
+    allocator::global::dump_free_list();
+    log::info!("Pushing 128 nums to empty vec");
+    for i in 0..128 {
+        vec1.push(i);
+    }
+    allocator::global::dump_free_list();
+    log::info!("Initializing vec with {} capacity", 1 << 15);
+    let vec2: Vec<i32> = Vec::with_capacity(1 << 15);
+    allocator::global::dump_free_list();
 }
 
 /// A demo that plays songs via the PC speaker.
