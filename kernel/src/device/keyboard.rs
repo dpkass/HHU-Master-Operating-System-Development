@@ -8,12 +8,38 @@
 
 use bitflags::bitflags;
 use crate::device::cpu::IoPort;
-use crate::device::key::{KeyEvent, KeyModifiers};
+use crate::device::key::{KeyEvent, KeyEventQueue, KeyModifiers};
+use crate::interrupt::isr::ISR;
+use crate::library::once::Once;
 use crate::library::spinlock::Spinlock;
 
 /// The global keyboard instance protected by a spinlock.
 /// This instance can be used to poll key events from the keyboard. Process the key event
 pub static KEYBOARD: Spinlock<Keyboard> = Spinlock::new(Keyboard::new());
+
+/// Global key event buffer.
+/// Each key is pushed to this queue by the interrupt handler and can be retrieved later by the user.
+static KEYBOARD_BUFFER: Once<KeyEventQueue> = Once::new();
+
+/// Global access to the key buffer.
+pub fn keyboard_buffer() -> &'static KeyEventQueue {
+    KEYBOARD_BUFFER.init(KeyEventQueue::new)
+}
+
+/// Interrupt handler struct for the keyboard.
+struct KeyboardISR;
+
+impl ISR for KeyboardISR {
+    /// Read and decode the next keyboard byte and enqueue a complete key event.
+    fn trigger(&self) {
+        todo!("KeyboardISR::trigger() not implemented yet!");
+    }
+}
+
+/// Register the keyboard interrupt handler and enable keyboard interrupts at the PIC.
+pub fn plugin() {
+    todo!("Keyboard::plugin() not implemented yet!");
+}
 
 /// Driver struct for the PS/2 keyboard.
 /// The keyboard may send multiple bytes for a single key event (e.g. with modifier keys).
