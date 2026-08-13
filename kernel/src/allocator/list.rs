@@ -6,8 +6,9 @@
  *         Fabian Ruhland, Heinrich Heine University Duesseldorf, 2026-01-13
  */
 
+use core::ptr::null_mut;
+
 use alloc::alloc::{GlobalAlloc, Layout};
-use log::info;
 use crate::allocator::global::{align_up, Locked};
 
 /// Header of a free block in the list allocator.
@@ -59,22 +60,63 @@ impl LinkedListAllocator {
 
     /// Initialize the allocator with the heap bounds given in the constructor.
     pub unsafe fn init(&mut self, heap_start: usize, heap_size: usize) {
-        todo!("list::init() is not implemented yet.")
+        self.heap_start = heap_start;
+        self.heap_end = heap_start + heap_size;
+        unsafe { self.add_free_block(heap_start, heap_size); }
     }
 
     /// Adds the given free memory block 'addr' to the front of the free list.
     unsafe fn add_free_block(&mut self, addr: usize, size: usize) {
-        todo!("list::add_free_block() is not implemented yet.")
+        let mut node = ListNode::new(size);
+        node.next = self.head.next.take();
+
+        let node_ptr = addr as *mut ListNode;
+        unsafe {
+            node_ptr.write(node);
+            self.head.next = Some(&mut *node_ptr);
+        }
     }
 
     /// Search a free block with the given size and alignment and remove it from the list.
     fn find_free_block(&mut self, size: usize, align: usize) -> Option<(&'static mut ListNode, usize)> {
-        todo!("list::find_free_block() is not implemented yet.")
+        let mut current = &mut self.head;
+
+        loop {
+            let aligned_start = {
+                let block = current.next.as_ref()?;
+
+                match LinkedListAllocator::check_block_for_alloc(block, size, align) {
+                    Ok(start) => Some(start),
+                    Err(()) => None,
+                }
+            };
+
+            if let Some(start) = aligned_start {
+                let block = current.next.take().unwrap();
+                current.next = block.next.take();
+                return Some((block, start));
+            }
+
+            current = current.next.as_mut().unwrap();
+        }
     }
 
     /// Check if the given block is large enough for an allocation with `size` and `align`.
-    fn check_block_for_alloc(block: &ListNode, size: usize, align: usize) -> Result<usize,()> {
-        todo!("list::check_block_for_alloc() is not implemented yet.")
+    fn check_block_for_alloc(block: &ListNode, size: usize, align: usize) -> Result<usize, ()> {
+        let aligned_start = align_up(block.start_addr(), align);
+
+        let Some(end) = aligned_start.checked_add(size) else {
+            return Err(());
+        };
+        let Some(remainder) = block.end_addr().checked_sub(end) else {
+            return Err(());
+        };
+
+        if remainder == 0 || remainder >= size_of::<ListNode>() {
+            Ok(aligned_start)
+        } else {
+            Err(())
+        }
     }
 
     /// Adjust the given layout so that the resulting allocated memory
@@ -91,12 +133,37 @@ impl LinkedListAllocator {
 
     /// Dump the free list for debugging purposes.
     pub fn dump_free_list(&mut self) {
-        todo!("list::dump_free_list() is not implemented yet.")
+        log::info!("Linked list allocator:");
+        log::info!("  Free blocks:");
+
+        let mut current = &self.head;
+        while let Some(block) = current.next.as_deref() {
+            log::info!(
+                "    Block at {:x} with size {}",
+                block.start_addr(),
+                block.size
+            );
+            current = block;
+        }
     }
 
     /// Allocate memory of the given size and alignment.
     pub unsafe fn alloc(&mut self, layout: Layout) -> *mut u8 {
-        todo!("list::alloc() is not implemented yet.")
+        let (size, align) = LinkedListAllocator::size_align(layout);
+        let Some((block, start)) = self.find_free_block(size, align) else {
+            return null_mut();
+        };
+
+        let alloc_end = start + size;
+        let remainder_size = block.end_addr() - alloc_end;
+
+        unsafe {
+            if remainder_size > 0 {
+                self.add_free_block(alloc_end, remainder_size);
+            }
+        }
+
+        start as *mut u8
     }
 
     /// Free the memory block at the given pointer with the given layout.

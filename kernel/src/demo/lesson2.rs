@@ -25,8 +25,17 @@ pub fn heap_demo() {
         vec1.push(i);
     }
     allocator::global::dump_free_list();
+    log::info!("Freeing Box");
+    drop(num);
+    allocator::global::dump_free_list();
     log::info!("Initializing vec with {} capacity", 1 << 15);
-    let vec2: Vec<i32> = Vec::with_capacity(1 << 15);
+    let vec2 = Vec::<i32>::with_capacity(1 << 15);
+    allocator::global::dump_free_list();
+    log::info!("Dropping vec1");
+    drop(vec1);
+    allocator::global::dump_free_list();
+    log::info!("Dropping vec2");
+    drop(vec2);
     allocator::global::dump_free_list();
 }
 
