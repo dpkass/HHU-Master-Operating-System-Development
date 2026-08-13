@@ -168,11 +168,52 @@ impl LinkedListAllocator {
 
     /// Free the memory block at the given pointer with the given layout.
     pub unsafe fn dealloc(&mut self, ptr: *mut u8, layout: Layout) {
+        enum Decision {
+            MergePredecessor,
+            MergeSuccessor,
+            Advance
+        }
+
         let (size, _) = LinkedListAllocator::size_align(layout);
 
-        unsafe {
-            self.add_free_block(ptr as usize, size)
+        let mut prev = &mut self.head;
+        let mut start = ptr;
+        let mut total_size = size;
+
+        loop {
+            let decision = {
+                let Some(current) = prev.next.as_deref() else {
+                    break;
+                };
+
+                if current.end_addr() == ptr as usize {
+                    Decision::MergePredecessor
+                } else if current.start_addr() == ptr as usize + size {
+                    Decision::MergeSuccessor
+                } else {
+                    Decision::Advance
+                }
+            };
+
+            match decision {
+                Decision::Advance => {
+                    prev = prev.next.as_mut().unwrap()
+                }
+                Decision::MergePredecessor => {
+                    let current = prev.next.take().unwrap();
+                    prev.next = current.next.take();
+                    start = current.start_addr() as *mut u8;
+                    total_size += current.size;
+                }
+                Decision::MergeSuccessor => {
+                    let current = prev.next.take().unwrap();
+                    prev.next = current.next.take();
+                    total_size += current.size;
+                }
+            }
         }
+
+        unsafe { self.add_free_block(start as usize, total_size); }
     }
 }
 
