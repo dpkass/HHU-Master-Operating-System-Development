@@ -89,24 +89,45 @@ impl Speaker {
 
     /// Play a specific frequency for a given amount of time (milliseconds).
     pub fn play(&mut self, frequency: usize, duration: usize) {
-        todo!("Speaker::play() is not implemented yet.")
+        let sound_freq_divisor = PIT_FREQUENCY / frequency;
+
+        unsafe {
+            self.pit_ctrl_port.outb(0b10_11_011_0);
+            self.pit_data2_port.outb((sound_freq_divisor & 0xff) as u8);
+            self.pit_data2_port.outb((sound_freq_divisor >> 8) as u8);
+        }
+
+        self.on();
+        self.delay(duration);
+        self.off();
     }
 
     /// Turn on the speaker.
     /// The played tone is dependent on counter 2 of the PIT.
     pub fn on(&mut self) {
-        todo!("Speaker::on() is not implemented yet.")
+        unsafe {
+           let status = self.ppi_port.inb();
+           self.ppi_port.outb(status | 0b11);
+        }
     }
 
     /// Turn off the speaker.
     pub fn off(&mut self) {
-        todo!("Speaker::off() is not implemented yet.")
+        unsafe {
+           let status = self.ppi_port.inb();
+           self.ppi_port.outb(status & !0b11);
+        }
     }
 
     /// Return the current value of the PIT counter (16-bit).
     /// Used by `delay()` to check if the counter has reached 0 or has been reloaded.
     fn read_counter(&mut self) -> u16 {
-        todo!("Speaker::read_counter() is not implemented yet.")
+        unsafe {
+            self.pit_ctrl_port.outb(0b00_00_000_0);
+            let low = self.pit_data0_port.inb() as u16;
+            let high = self.pit_data0_port.inb() as u16;
+            high << 8 | low
+        }
     }
 
     /// Wait for a given amount of time in milliseconds using counter 0 of the PIT.
@@ -114,7 +135,23 @@ impl Speaker {
     /// This means that the counter will count down from 1193 to 0 and then reload itself.
     /// Counting from 1193 to 0 takes 1ms.
     fn delay(&mut self, duration: usize) {
-        todo!("Speaker::delay() is not implemented yet.")
+        self.delay_one_ms();
+        for _ in 0..duration {
+            let mut prev = self.read_counter();
+            while let next = self.read_counter()
+                && prev >= next {
+                    prev = next;
+                    core::hint::spin_loop();
+            }
+        }
+    }
+
+    fn delay_one_ms(&mut self) {
+        unsafe {
+            self.pit_ctrl_port.outb(0b00_11_010_0);
+            self.pit_data0_port.outb(0xa9);
+            self.pit_data0_port.outb(0x04);
+        }
     }
 }
 

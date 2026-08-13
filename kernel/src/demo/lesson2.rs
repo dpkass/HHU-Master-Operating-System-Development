@@ -7,6 +7,7 @@
  */
 
 use crate::allocator;
+use crate::device::speaker;
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
@@ -41,5 +42,6 @@ pub fn heap_demo() {
 
 /// A demo that plays songs via the PC speaker.
 pub fn speaker_demo() {
-    todo!("lesson2::speaker_demo() is not implemented yet.")
+    speaker::tetris();
+    speaker::aerodynamic();
 }
