@@ -27,7 +27,7 @@ use crate::device::{cpu, keyboard, terminal};
 use crate::interrupt::dispatcher::init_interrupt_dispatcher;
 use crate::interrupt::idt::idt;
 use crate::logger::Logger;
-use crate::demo::lesson2;
+use crate::demo::lesson1;
 
 extern crate alloc;
 
@@ -111,6 +111,8 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
     cpu::enable_int();
 
     info!("Boot sequence finished");
+
+    lesson1::keyboard_demo();
 
     // Endless loop, as we cannot return from main().
     loop {}

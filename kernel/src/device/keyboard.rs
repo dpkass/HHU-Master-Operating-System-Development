@@ -18,7 +18,7 @@ use crate::library::spinlock::Spinlock;
 
 /// The global keyboard instance protected by a spinlock.
 /// This instance can be used to poll key events from the keyboard. Process the key event
-pub static KEYBOARD: Spinlock<Keyboard> = Spinlock::new(Keyboard::new());
+static KEYBOARD: Spinlock<Keyboard> = Spinlock::new(Keyboard::new());
 
 /// Global key event buffer.
 /// Each key is pushed to this queue by the interrupt handler and can be retrieved later by the user.
@@ -36,6 +36,21 @@ impl ISR for KeyboardISR {
     /// Read and decode the next keyboard byte and enqueue a complete key event.
     fn trigger(&self) {
         log::debug!("Keyboard interrupt handler triggered");
+
+        let mut lock = KEYBOARD.lock();
+        loop {
+            let status = lock.read_keyboard_control();
+            if !status.contains(KeyboardStatus::OUTPUT_BUFFER_FULL) {
+                break;
+            }
+            if status.contains(KeyboardStatus::AUXILIARY_DEVICE) {
+                unsafe { lock.data_port.inb(); }
+                continue;
+            }
+            if let Some(key_event) = lock.try_read_next_byte() {
+                keyboard_buffer().push_key_event(key_event);
+            }
+        }
     }
 }
 
