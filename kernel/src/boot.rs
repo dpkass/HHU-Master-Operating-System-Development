@@ -21,8 +21,9 @@ use log::{debug, error, info};
 use uefi::mem::memory_map::MemoryMapOwned;
 use crate::allocator::global;
 use crate::device::framebuffer::Framebuffer;
+use crate::device::pic::PIC;
 use crate::device::serial::COM1;
-use crate::device::terminal;
+use crate::device::{cpu, keyboard, terminal};
 use crate::interrupt::idt::idt;
 use crate::logger::Logger;
 use crate::demo::lesson2;
@@ -90,12 +91,22 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
     unsafe { load_gdt(); }
 
     // TODO: Call your demo code here.
+    info!("Initializing heap allocator");
     global::init_allocator(consts::heap_start(), consts::HEAP_SIZE);
+
+    info!("Initializing IDT");
     idt().load();
 
-    unsafe {
-    core::arch::asm!("int 100");
-    }
+    info!("Initializing PIC");
+    PIC.lock().init();
+
+    info!("Initializing keyboard");
+    keyboard::plugin();
+
+    info!("Enabling interrupts");
+    cpu::enable_int();
+
+    info!("Boot sequence finished");
 
     // Endless loop, as we cannot return from main().
     loop {}

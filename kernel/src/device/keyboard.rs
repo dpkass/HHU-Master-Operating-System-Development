@@ -9,6 +9,7 @@
 use bitflags::bitflags;
 use crate::device::cpu::IoPort;
 use crate::device::key::{KeyEvent, KeyEventQueue, KeyModifiers};
+use crate::device::pic::{Irq, PIC};
 use crate::interrupt::isr::ISR;
 use crate::library::once::Once;
 use crate::library::spinlock::Spinlock;
@@ -38,7 +39,7 @@ impl ISR for KeyboardISR {
 
 /// Register the keyboard interrupt handler and enable keyboard interrupts at the PIC.
 pub fn plugin() {
-    todo!("Keyboard::plugin() not implemented yet!");
+    PIC.lock().allow(Irq::Keyboard);
 }
 
 /// Driver struct for the PS/2 keyboard.

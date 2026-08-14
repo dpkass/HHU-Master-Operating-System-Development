@@ -115,18 +115,42 @@ impl Pic {
         }
     }
 
+    fn select_port(&mut self, irq: Irq) -> (&mut IoPort, u8) {
+        let irq = irq as u8;
+        if irq < 8 {
+            (&mut self.data1, irq)
+        } else {
+            (&mut self.data2, irq - 8)
+        }
+    }
+
     /// Enable an IRQ to be forwarded to the processor by the PIC.
     pub fn allow (&mut self, irq: Irq) {
-        todo!("Pic::allow() not implemented yet.");
+        let (port, bit_index) = self.select_port(irq);
+
+        unsafe {
+            let status = port.inb();
+            port.outb(status & !(1 << bit_index));
+        }
     }
 
     /// Disable an IRQ to be forwarded to the processor by the PIC.
     pub fn forbid (&mut self, irq: Irq) {
-        todo!("Pic::forbid() not implemented yet.");
+        let (port, bit_index) = self.select_port(irq);
+
+        unsafe {
+            let status = port.inb();
+            port.outb(status | 1 << bit_index);
+        }
     }
 
     /// Get the state (enabled/disabled) of an IRQ in the PIC.
     pub fn status (&mut self, irq: Irq) -> bool {
-        todo!("Pic::status() not implemented yet.");
+        let (port, bit_index) = self.select_port(irq);
+
+        unsafe {
+            let status = port.inb();
+            (status & (1 << bit_index)) == 0
+        }
     }
 }

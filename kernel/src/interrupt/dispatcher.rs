@@ -81,9 +81,7 @@ pub unsafe fn unlock_int_vectors() {
 /// The main interrupt dispatcher.
 /// Every interrupt is routed here, if not specified otherwise in the IDT.
 pub fn dispatch_interrupt(vector: u8, stack_frame: InterruptStackFrame, error_code: Option<u64>) {
-    if vector == 100 {
-        log::info!("Interrupt 100 dispatched")
-    }
+    log::debug!("Handling interrupt vector {}", vector);
 }
 
 /// The Interrupt vector map. Each ISR is registered in this map.
