@@ -39,7 +39,7 @@ impl BumpAllocator {
 
     /// Dump free memory for debugging purposes.
     pub fn dump_free_list(&mut self) {
-        log::info!("Next address: {:x} | Remaining bytes: {}",
+        log::debug!("Next address: {:x} | Remaining bytes: {}",
             self.next,
             self.heap_end - self.next);
     }

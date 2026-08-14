@@ -133,12 +133,12 @@ impl LinkedListAllocator {
 
     /// Dump the free list for debugging purposes.
     pub fn dump_free_list(&mut self) {
-        log::info!("Linked list allocator:");
-        log::info!("  Free blocks:");
+        log::debug!("Linked list allocator:");
+        log::debug!("  Free blocks:");
 
         let mut current = &self.head;
         while let Some(block) = current.next.as_deref() {
-            log::info!(
+            log::debug!(
                 "    Block at {:x} with size {}",
                 block.start_addr(),
                 block.size

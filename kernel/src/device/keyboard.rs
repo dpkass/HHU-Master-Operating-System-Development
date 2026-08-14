@@ -35,7 +35,7 @@ struct KeyboardISR;
 impl ISR for KeyboardISR {
     /// Read and decode the next keyboard byte and enqueue a complete key event.
     fn trigger(&self) {
-        log::debug!("Keyboard interrupt handler triggered");
+        log::trace!("Keyboard interrupt handler triggered");
 
         let mut lock = KEYBOARD.lock();
         loop {

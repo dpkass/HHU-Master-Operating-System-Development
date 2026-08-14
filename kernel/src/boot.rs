@@ -18,7 +18,7 @@
 #![allow(unused_variables)]
 
 use alloc::collections::BTreeMap;
-use log::{debug, error, info};
+use log::{debug, error, info, warn};
 use uefi::mem::memory_map::MemoryMapOwned;
 use crate::allocator::global;
 use crate::device::framebuffer::Framebuffer;
@@ -96,10 +96,10 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
     global::init_allocator(consts::heap_start(), consts::HEAP_SIZE);
 
     if let Some(cmdline) = multiboot.find_tag::<multiboot::CommandLineTag>(multiboot::TagType::CommandLine) {
-        info!("Handle command line options");
+        info!("Applying boot options");
         handle_command_line_options(cmdline);
     } else {
-        debug!("No command line options provided")
+        debug!("No boot options provided");
     }
 
     info!("Initializing interrupt dispatcher");
@@ -130,16 +130,24 @@ fn handle_command_line_options(cmdline: &multiboot::CommandLineTag) {
         .filter_map(|s| s.split_once("="))
         .collect();
 
-    if let Some(log_level_str) = args.get("log_level")
-        && let Ok(log_level) = log_level_str.parse::<log::LevelFilter>()
-    {
-        log::set_max_level(log_level);
+    if let Some(log_level_str) = args.get("log_level") {
+        match log_level_str.parse::<log::LevelFilter>() {
+            Ok(log_level) => {
+                log::set_max_level(log_level);
+                info!("Log level set to {}", log_level);
+            }
+            Err(_) => warn!("Invalid log level '{}'", log_level_str),
+        }
     }
 
-    if let Some(value) = args.get("log_to_terminal")
-        && let Ok(enabled) = value.parse::<bool>()
-    {
-        LOGGER.enable_terminal_logging(enabled);
+    if let Some(value) = args.get("log_to_terminal") {
+        match value.parse::<bool>() {
+            Ok(enabled) => {
+                LOGGER.enable_terminal_logging(enabled);
+                info!("Terminal logging enabled: {}", enabled);
+            }
+            Err(_) => warn!("Invalid log_to_terminal value '{}'", value),
+        }
     }
 }
 
