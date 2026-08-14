@@ -1,0 +1,25 @@
+{
+  "lsp": {
+    "rust-analyzer": {
+      "initialization_options": {
+        "cargo": {
+          "target": "./heineos_kernel.json",
+          "allTargets": false
+        },
+        "check": {
+          "extraEnv": {
+            "RUSTFLAGS": "-C target-cpu=x86-64"
+          },
+          "extraArgs": [
+            "-Z",
+            "build-std=core,alloc",
+            "-Z",
+            "build-std-features=compiler-builtins-mem",
+            "-Z",
+            "json-target-spec"
+          ]
+        }
+      }
+    }
+  }
+}

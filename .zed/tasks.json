@@ -1,0 +1,38 @@
+[
+  {
+    "label": "HeineOS: Build image",
+    "command": "cargo",
+    "args": ["make", "--no-workspace", "image"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always"
+  },
+  {
+    "label": "HeineOS: Run QEMU",
+    "command": "cargo",
+    "args": ["make", "--no-workspace", "qemu"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": true,
+    "allow_concurrent_runs": false,
+    "reveal": "always"
+  },
+  {
+    "label": "HeineOS: Start debug QEMU",
+    "command": "cargo",
+    "args": ["make", "--no-workspace", "debug"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": true,
+    "allow_concurrent_runs": false,
+    "reveal": "always"
+  },
+  {
+    "label": "HeineOS: Clean",
+    "command": "cargo",
+    "args": ["make", "--no-workspace", "clean"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": false,
+    "allow_concurrent_runs": false,
+    "reveal": "always"
+  }
+]
