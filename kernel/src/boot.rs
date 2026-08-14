@@ -17,6 +17,7 @@
 #![allow(unreachable_code)]
 #![allow(unused_variables)]
 
+use alloc::collections::BTreeMap;
 use log::{debug, error, info};
 use uefi::mem::memory_map::MemoryMapOwned;
 use crate::allocator::global;
@@ -27,7 +28,6 @@ use crate::device::{cpu, keyboard, terminal};
 use crate::interrupt::dispatcher::init_interrupt_dispatcher;
 use crate::interrupt::idt::idt;
 use crate::logger::Logger;
-use crate::demo::lesson1;
 
 extern crate alloc;
 
@@ -92,19 +92,15 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
     unsafe { load_gdt(); }
 
     // TODO: Call your demo code here.
-    if let Some(cmdline) = multiboot.find_tag::<multiboot::CommandLineTag>(multiboot::TagType::CommandLine)
-        && let Some(log_level_str) = cmdline.as_str()
-            .split_whitespace()
-            .filter_map(|s| s.split_once("="))
-            .find(|v| v.0 == "log_level")
-            .map(|v| v.1)
-        && let Ok(log_level) = log_level_str.parse::<log::LevelFilter>()
-    {
-        log::set_max_level(log_level);
-    }
-
     info!("Initializing heap allocator");
     global::init_allocator(consts::heap_start(), consts::HEAP_SIZE);
+
+    if let Some(cmdline) = multiboot.find_tag::<multiboot::CommandLineTag>(multiboot::TagType::CommandLine) {
+        info!("Handle command line options");
+        handle_command_line_options(cmdline);
+    } else {
+        debug!("No command line options provided")
+    }
 
     info!("Initializing interrupt dispatcher");
     init_interrupt_dispatcher();
@@ -123,10 +119,28 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
 
     info!("Boot sequence finished");
 
-    lesson1::keyboard_demo();
-
     // Endless loop, as we cannot return from main().
     loop {}
+}
+
+fn handle_command_line_options(cmdline: &multiboot::CommandLineTag) {
+    let args: BTreeMap<&str, &str> = cmdline
+        .as_str()
+        .split_whitespace()
+        .filter_map(|s| s.split_once("="))
+        .collect();
+
+    if let Some(log_level_str) = args.get("log_level")
+        && let Ok(log_level) = log_level_str.parse::<log::LevelFilter>()
+    {
+        log::set_max_level(log_level);
+    }
+
+    if let Some(value) = args.get("log_to_terminal")
+        && let Ok(enabled) = value.parse::<bool>()
+    {
+        LOGGER.enable_terminal_logging(enabled);
+    }
 }
 
 /// Exit UEFI boot services.
