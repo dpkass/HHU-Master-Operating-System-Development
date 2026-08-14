@@ -92,6 +92,17 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
     unsafe { load_gdt(); }
 
     // TODO: Call your demo code here.
+    if let Some(cmdline) = multiboot.find_tag::<multiboot::CommandLineTag>(multiboot::TagType::CommandLine)
+        && let Some(log_level_str) = cmdline.as_str()
+            .split_whitespace()
+            .filter_map(|s| s.split_once("="))
+            .find(|v| v.0 == "log_level")
+            .map(|v| v.1)
+        && let Ok(log_level) = log_level_str.parse::<log::LevelFilter>()
+    {
+        log::set_max_level(log_level);
+    }
+
     info!("Initializing heap allocator");
     global::init_allocator(consts::heap_start(), consts::HEAP_SIZE);
 
