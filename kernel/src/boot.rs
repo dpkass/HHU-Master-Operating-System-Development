@@ -39,7 +39,9 @@ mod multiboot;
 mod demo;
 mod allocator;
 mod consts;
+mod coroutine;
 mod interrupt;
+mod thread;
 
 unsafe extern "C" {
     fn load_gdt();
