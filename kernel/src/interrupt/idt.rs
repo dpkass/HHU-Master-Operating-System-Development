@@ -86,7 +86,14 @@ impl IdtEntry {
     /// The selector is the first entry in the GDT after the null descriptor (kernel code segment) -> 1 * 8 = 8.
     /// The options are always 'Present', 'DPL=0' and '64-bit interrupt gate'.
     const fn new(offset: u64) -> IdtEntry {
-        panic!("IdtEntry::new() not implemented yet.");
+        IdtEntry {
+            offset_low: offset as u16,
+            selector: 8,
+            options: 0b1_00_0_1110_000_0_0_000,
+            offset_mid: (offset >> 0x10) as u16,
+            offset_high: (offset >> 0x20) as u32,
+            reserved: 0
+        }
     }
 
     /// Create a new IDT entry for an interrupt handler function.

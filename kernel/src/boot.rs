@@ -23,6 +23,7 @@ use crate::allocator::global;
 use crate::device::framebuffer::Framebuffer;
 use crate::device::serial::COM1;
 use crate::device::terminal;
+use crate::interrupt::idt::idt;
 use crate::logger::Logger;
 use crate::demo::lesson2;
 
@@ -90,8 +91,11 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
 
     // TODO: Call your demo code here.
     global::init_allocator(consts::heap_start(), consts::HEAP_SIZE);
-    lesson2::heap_demo();
-    lesson2::speaker_demo();
+    idt().load();
+
+    unsafe {
+    core::arch::asm!("int 100");
+    }
 
     // Endless loop, as we cannot return from main().
     loop {}
