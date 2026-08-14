@@ -6,10 +6,12 @@
  * License: GPLv3
  */
 
+use alloc::boxed::Box;
 use bitflags::bitflags;
 use crate::device::cpu::IoPort;
 use crate::device::key::{KeyEvent, KeyEventQueue, KeyModifiers};
 use crate::device::pic::{Irq, PIC};
+use crate::interrupt::dispatcher::{IntVectors, InterruptVector};
 use crate::interrupt::isr::ISR;
 use crate::library::once::Once;
 use crate::library::spinlock::Spinlock;
@@ -33,13 +35,14 @@ struct KeyboardISR;
 impl ISR for KeyboardISR {
     /// Read and decode the next keyboard byte and enqueue a complete key event.
     fn trigger(&self) {
-        todo!("KeyboardISR::trigger() not implemented yet!");
+        log::debug!("Keyboard interrupt handler triggered");
     }
 }
 
 /// Register the keyboard interrupt handler and enable keyboard interrupts at the PIC.
 pub fn plugin() {
     PIC.lock().allow(Irq::Keyboard);
+    IntVectors::register(InterruptVector::Keyboard, Box::new(KeyboardISR));
 }
 
 /// Driver struct for the PS/2 keyboard.

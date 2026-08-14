@@ -24,6 +24,7 @@ use crate::device::framebuffer::Framebuffer;
 use crate::device::pic::PIC;
 use crate::device::serial::COM1;
 use crate::device::{cpu, keyboard, terminal};
+use crate::interrupt::dispatcher::init_interrupt_dispatcher;
 use crate::interrupt::idt::idt;
 use crate::logger::Logger;
 use crate::demo::lesson2;
@@ -93,6 +94,9 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
     // TODO: Call your demo code here.
     info!("Initializing heap allocator");
     global::init_allocator(consts::heap_start(), consts::HEAP_SIZE);
+
+    info!("Initializing interrupt dispatcher");
+    init_interrupt_dispatcher();
 
     info!("Initializing IDT");
     idt().load();
