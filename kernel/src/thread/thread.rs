@@ -26,18 +26,75 @@ pub fn next_id() -> usize {
 #[unsafe(naked)]
 unsafe extern "C" fn thread_start(stack_ptr: usize) {
     naked_asm!(
-        // TODO: Implement assembly code for starting a thread
+        // load current
+        "mov rsp, rdi",
+        "popfq",
+        "pop rbp",
+        "pop rdi",
+        "pop rsi",
+        "pop rdx",
+        "pop rcx",
+        "pop rbx",
+        "pop rax",
+        "pop r15",
+        "pop r14",
+        "pop r13",
+        "pop r12",
+        "pop r11",
+        "pop r10",
+        "pop r9",
+        "pop r8",
+
+        // kick-off
         "ret"
     )
 }
 
 /// Low-level routine for switching to the next thread.
-/// `current_stack_ptr` is a pointer to `stack_ptr` of the next coroutine (where the rsp is saved).
+/// `current_stack_ptr` is a pointer to `stack_ptr` of the next thread (where the rsp is saved).
 /// `next_stack` is the value of `stack_ptr` of the next thread (the new rsp value).
 #[unsafe(naked)]
 unsafe extern "C" fn thread_switch(current_stack_ptr: *mut usize, next_stack: usize) {
     naked_asm!(
-        // TODO: Implement assembly code for switching threads
+        // save current
+        "push r8",
+        "push r9",
+        "push r10",
+        "push r11",
+        "push r12",
+        "push r13",
+        "push r14",
+        "push r15",
+        "push rax",
+        "push rbx",
+        "push rcx",
+        "push rdx",
+        "push rsi",
+        "push rdi",
+        "push rbp",
+        "pushfq",
+        "mov [rdi], rsp",
+
+        // load next
+        "mov rsp, rsi",
+        "popfq",
+        "pop rbp",
+        "pop rdi",
+        "pop rsi",
+        "pop rdx",
+        "pop rcx",
+        "pop rbx",
+        "pop rax",
+        "pop r15",
+        "pop r14",
+        "pop r13",
+        "pop r12",
+        "pop r11",
+        "pop r10",
+        "pop r9",
+        "pop r8",
+
+        // kick-off
         "ret"
     )
 }
@@ -79,13 +136,13 @@ impl Thread {
     /// This function is only once by the scheduler.
     /// The scheduler does further thread switching via `switch()`.
     pub fn start(&mut self) {
-        todo!("Thread::start() is not implemented yet.");
+        unsafe { thread_start(self.stack_ptr); }
     }
 
     /// Switch from the `current` thread to the `next` thread.
     /// This function is called by the scheduler to switch between threads.
     pub unsafe fn switch(current: *mut Thread, next: *mut Thread) {
-        todo!("Thread::switch() is not implemented yet.");
+        unsafe { thread_switch(&mut (*current).stack_ptr, (*next).stack_ptr); }
     }
 
     /// Get the ID of the thread.
