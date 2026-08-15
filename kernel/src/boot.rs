@@ -26,9 +26,10 @@ use crate::device::framebuffer::Framebuffer;
 use crate::device::pic::PIC;
 use crate::device::serial::COM1;
 use crate::device::{cpu, keyboard, pit, terminal};
-use crate::filesystem::tarfs::{self, filesystem};
+use crate::filesystem::tarfs::{self};
 use crate::interrupt::dispatcher::init_interrupt_dispatcher;
 use crate::interrupt::idt::idt;
+use crate::library::bitmap::Bitmap;
 use crate::logger::Logger;
 
 extern crate alloc;
@@ -137,12 +138,13 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
 
     info!("Boot sequence finished");
 
-    let handle = filesystem().open("test.txt").unwrap();
-    let mut buffer = [0u8; 128];
-    let bytes_read = filesystem().read(handle, &mut buffer).unwrap();
-    filesystem().close(handle).unwrap();
-    let content = core::str::from_utf8(&buffer[..bytes_read]).unwrap();
-    println!("{}", content);
+    let bitmap = Bitmap::read_from_file("heine.bmp").unwrap().unwrap();
+    let mut framebuffer = terminal::framebuffer().lock();
+    // draw center
+    framebuffer.draw_bitmap(&bitmap, 300, 150);
+    // draw cut-off
+    framebuffer.draw_bitmap(&bitmap, 700, 400);
+
 
     // Endless loop, as we cannot return from main().
     loop {}

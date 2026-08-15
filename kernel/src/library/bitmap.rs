@@ -8,7 +8,6 @@
 use alloc::vec;
 use alloc::vec::Vec;
 use crate::filesystem::tarfs::{filesystem, FsError};
-use crate::library::bitmap::Compression::BitFields;
 
 /// Represents a bitmap image loaded from a BMP file.
 /// The pixel data is stored as a vector of 32-bit color values in ARGB format.
@@ -87,6 +86,7 @@ impl Bitmap {
 
         let mut bmp_data = vec![0u8; size];
         filesystem.read(file, &mut bmp_data)?;
+        filesystem.close(file)?;
 
         Ok(Bitmap::from_bytes(&bmp_data))
     }
@@ -101,7 +101,56 @@ impl Bitmap {
             &*(header_slice.as_ptr() as *const BitmapFileHeader)
         };
 
-        todo!("Bitmap::from_bytes() is not yet implemented");
+        if data.len() != header.file_size as usize
+        || !Self::verify_bitmap(*header)
+        {
+            return None;
+        }
+
+        let BitmapInfoHeader { width, height, .. } = header.info_header;
+        let width = usize::try_from(width).ok()?;
+        let height = usize::try_from(height).ok()?;
+
+
+        let data_offset = header.data_offset as usize;
+        let row_size = (width * 3).next_multiple_of(4);
+
+        let mut pixel_data = Vec::with_capacity(width * height);
+        for row_index in (0..height).rev() {
+            let start = data_offset + row_index * row_size;
+            let row = data.get(start..start + width * 3)?;
+            for pixel in row.chunks_exact(3) {
+                let [b, g, r] = pixel else { unreachable!() };
+                pixel_data.push(color(*r, *g, *b, 0xff));
+            }
+        }
+
+        Some(Bitmap {
+            header: *header,
+            pixel_data
+        })
+    }
+
+    fn verify_bitmap(header: BitmapFileHeader) -> bool {
+        let BitmapFileHeader {
+            signature,
+            info_header,
+            ..
+        } = header;
+
+        let BitmapInfoHeader {
+            header_size,
+            color_planes,
+            bits_per_pixel,
+            compression,
+            ..
+        } = info_header;
+
+        signature == *b"BM"
+        && header_size == 40
+        && color_planes == 1
+        && bits_per_pixel == 24
+        && compression == Compression::None
     }
 
     /// Get the width of the bitmap in pixels.

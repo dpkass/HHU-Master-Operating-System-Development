@@ -7,6 +7,7 @@
  */
 
 use core::cmp::max;
+use core::ptr;
 
 #[cfg(not(feature = "unifont"))]
 use crate::device::font_8x8;
@@ -224,7 +225,16 @@ impl Framebuffer {
             bmp_height
         };
 
-        todo!("framebuffer::draw_bitmap() is not yet implemented");
+        for row_index in 0..target_height {
+            let source_start = row_index * bmp_width;
+            let src = unsafe {
+                bitmap.pixel_data().as_ptr().add(source_start)
+            };
+
+            let target_start = (y + row_index) * self.pitch + x * 4;
+            let dst = (self.address as usize + target_start) as *mut u32;
+            unsafe { ptr::copy_nonoverlapping(src, dst, target_width); }
+        }
     }
 
     /// Scroll the framebuffer content up by the specified number of lines.
