@@ -8,7 +8,7 @@
 
 use core::fmt;
 use core::fmt::Write;
-use crate::device::{font_8x8, framebuffer};
+use crate::device::framebuffer;
 use crate::device::framebuffer::Framebuffer;
 use crate::library::once::Once;
 use crate::library::spinlock::Spinlock;
@@ -67,8 +67,8 @@ impl Terminal {
     /// Create a new Terminal instance with the given framebuffer.
     /// The terminal calculates its size based on the framebuffer dimensions and the font size.
     pub fn new(mut framebuffer: Framebuffer) -> Terminal {
-        let cols = framebuffer.width / font_8x8::CHAR_WIDTH;
-        let rows = framebuffer.height / font_8x8::CHAR_HEIGHT;
+        let cols = framebuffer.width / framebuffer::CHAR_WIDTH;
+        let rows = framebuffer.height / framebuffer::CHAR_HEIGHT;
 
         framebuffer.clear();
 
@@ -111,7 +111,7 @@ impl Terminal {
         if self.pos.1 + 1 < self.rows {
             self.pos.1 += 1;
         } else {
-            self.framebuffer().lock().scroll_up(font_8x8::CHAR_HEIGHT);
+            self.framebuffer().lock().scroll_up(framebuffer::CHAR_HEIGHT);
         }
     }
 
@@ -139,8 +139,8 @@ impl Terminal {
 
         let (x, y) = self.pos;
         self.framebuffer().lock().draw_char(c,
-            x * font_8x8::CHAR_WIDTH,
-            y * font_8x8::CHAR_HEIGHT,
+            x * framebuffer::CHAR_WIDTH,
+            y * framebuffer::CHAR_HEIGHT,
             fg_color,
             bg_color);
         self.advance_pos();
@@ -148,16 +148,16 @@ impl Terminal {
 
     /// Draw the cursor at the given position by drawing a white space character in the default foreground color.
     fn draw_cursor(pos: (usize, usize), framebuffer: &mut Framebuffer) {
-        let x = pos.0 * font_8x8::CHAR_WIDTH;
-        let y = pos.1 * font_8x8::CHAR_HEIGHT;
+        let x = pos.0 * framebuffer::CHAR_WIDTH;
+        let y = pos.1 * framebuffer::CHAR_HEIGHT;
 
         framebuffer.draw_char(' ', x, y, DEFAULT_FG_COLOR, DEFAULT_FG_COLOR);
     }
 
     /// Clear the cursor at the given position by drawing a white space character in the default background color.
     fn clear_cursor(pos: (usize, usize), framebuffer: &mut Framebuffer) {
-        let x = pos.0 * font_8x8::CHAR_WIDTH;
-        let y = pos.1 * font_8x8::CHAR_HEIGHT;
+        let x = pos.0 * framebuffer::CHAR_WIDTH;
+        let y = pos.1 * framebuffer::CHAR_HEIGHT;
 
         framebuffer.draw_char(' ', x, y, DEFAULT_BG_COLOR, DEFAULT_BG_COLOR);
     }

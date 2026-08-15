@@ -5,6 +5,8 @@
  *         Fabian Ruhland, Heinrich Heine University Duesseldorf, 2026-01-07
  * License: GPLv3
  */
+
+#[cfg(not(feature = "unifont"))]
 use crate::device::font_8x8;
 use crate::multiboot;
 
@@ -39,6 +41,17 @@ pub const BLUE: u32 = color(0, 0, 170);
 pub const MAGENTA: u32 = color(170, 0, 170);
 pub const CYAN: u32 = color(0, 170, 170);
 pub const WHITE: u32 = color(170, 170, 170);
+
+// Font Sizes
+#[cfg(feature = "unifont")]
+pub const CHAR_WIDTH: usize = 8;
+#[cfg(not(feature = "unifont"))]
+pub const CHAR_WIDTH: usize = font_8x8::CHAR_WIDTH;
+
+#[cfg(feature = "unifont")]
+pub const CHAR_HEIGHT: usize = 16;
+#[cfg(not(feature = "unifont"))]
+pub const CHAR_HEIGHT: usize = font_8x8::CHAR_HEIGHT;
 
 impl Framebuffer {
     /// Create a new Framebuffer instance.
@@ -107,6 +120,7 @@ impl Framebuffer {
     }
 
     /// Get the pixel data for a character from the font data.
+    #[cfg(not(feature = "unifont"))]
     fn get_char_pixels(c: char) -> &'static [u8] {
         let char_mem_size = (font_8x8::CHAR_WIDTH + (8 >> 1)) / 8 * font_8x8::CHAR_HEIGHT;
         let start = char_mem_size * c as usize;
@@ -117,9 +131,10 @@ impl Framebuffer {
 
     /// Draw a single character at the specified (x, y) coordinates with the given foreground and background colors.
     /// If the character does not fit fully within the framebuffer, it is not drawn.
+    #[cfg(not(feature = "unifont"))]
     pub fn draw_char(&mut self, c: char, x: usize, y: usize, fg_color: u32, bg_color: u32) {
-        let char_width  = font_8x8::CHAR_WIDTH;
-        let char_height = font_8x8::CHAR_HEIGHT;
+        let char_width  = CHAR_WIDTH;
+        let char_height = CHAR_HEIGHT;
         if x + char_width > self.width || y + char_height > self.height {
             return;
         }
@@ -150,13 +165,39 @@ impl Framebuffer {
         }
     }
 
+    /// Draw a single character at the specified (x, y) coordinates with the given foreground and background colors.
+    /// If the character does not fit fully within the framebuffer, it is not drawn.
+    #[cfg(feature = "unifont")]
+    pub fn draw_char(&mut self, c: char, x: usize, y: usize, fg_color: u32, bg_color: u32) {
+        let Some(glyph) = unifont::get_glyph(c) else {
+            return;
+        };
+        if glyph.is_fullwidth() { return; }
+
+        if x + CHAR_WIDTH > self.width || y + CHAR_HEIGHT > self.height {
+            return;
+        }
+
+        for y_char in 0..CHAR_HEIGHT {
+            for x_char in 0..CHAR_WIDTH {
+                if glyph.get_pixel(x_char, y_char) {
+                    // Safe because we already checked bounds above
+                    unsafe { self.draw_pixel_unchecked(x + x_char, y + y_char, fg_color); }
+                } else {
+                    // Safe because we already checked bounds above
+                    unsafe { self.draw_pixel_unchecked(x + x_char, y + y_char, bg_color); }
+                }
+            }
+        }
+    }
+
     /// Draw a string at the specified (x, y) coordinates with the given foreground and background colors.
     pub fn draw_str(&mut self, str: &str, x: usize, y: usize, fg_color: u32, bg_color: u32) {
         let mut x = x;
 
         for c in str.chars() {
             self.draw_char(c, x, y, fg_color, bg_color);
-            x += font_8x8::CHAR_WIDTH;
+            x += CHAR_WIDTH;
         }
     }
 
