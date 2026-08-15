@@ -18,6 +18,15 @@
     "reveal": "always"
   },
   {
+    "label": "HeineOS: Run QEMU (production)",
+    "command": "cargo",
+    "args": ["make", "--no-workspace", "--profile", "production", "qemu"],
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "use_new_terminal": true,
+    "allow_concurrent_runs": false,
+    "reveal": "always"
+  },
+  {
     "label": "HeineOS: Start debug QEMU",
     "command": "cargo",
     "args": ["make", "--no-workspace", "debug"],
