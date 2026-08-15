@@ -67,9 +67,32 @@ impl<T> LinkedQueue<T> {
     /// Returns true if an element was removed, false otherwise.
     /// `f` is a function that takes a reference to the data and returns true if it matches.
     pub fn remove<F>(&mut self, f: F) -> bool
-    where F: Fn(&T) -> bool
+    where
+        F: Fn(&T) -> bool,
     {
-        todo!("LinkedQueue::remove() is not implemented yet.")
+        if self.head.is_none() {
+            return false;
+        }
+
+        let mut node = self.head.as_mut().unwrap();
+
+        if f(&node.data) {
+            self.head = node.next.take();
+            return true;
+        }
+
+        loop {
+            let Some(next) = &mut node.next else {
+                return false;
+            };
+
+            if f(&next.data) {
+                node.next = next.next.take();
+                return true;
+            }
+
+            node = node.next.as_mut().unwrap();
+        }
     }
 }
 
