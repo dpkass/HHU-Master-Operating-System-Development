@@ -1,5 +1,3 @@
-use alloc::vec::Vec;
-
 /*
  * Contains demos for coroutines and threads.
  *
@@ -7,9 +5,12 @@ use alloc::vec::Vec;
  *         Fabian Ruhland, Heinrich Heine University Duesseldorf, 2026-01-15
  * License: GPLv3
  */
+
+use alloc::vec::Vec;
+use core::fmt::Display;
 use crate::coroutine::coroutine::Coroutine;
 use crate::demo::lesson2::speaker_demo;
-use crate::device::pit;
+use crate::device::pit::{self, system_time};
 use crate::device::terminal::terminal;
 use crate::library::once::Once;
 use crate::thread::scheduler::scheduler;
@@ -126,7 +127,7 @@ fn killer_thread_entry() {
     }
 }
 
-static PREEMPTIVE_COUNTER_LIMIT: usize = 100;
+static PREEMPTIVE_COUNTER_LIMIT: usize = 200;
 static PREEMPTIVE_WAIT_MS: usize = 30;
 
 /// A demo for preemptive multithreading.
@@ -147,22 +148,33 @@ pub fn preemptive_multithreading_demo() {
 /// Count without explicitly yielding the CPU, relying on PIT-based preemption for thread switches.
 fn preemptive_counter_entry() {
     let tid = scheduler().get_active_tid();
+    let start = system_time();
 
     for counter in 1..=PREEMPTIVE_COUNTER_LIMIT {
         print_current_counter(counter, tid);
         pit::wait(PREEMPTIVE_WAIT_MS);
     }
+
+    let end = system_time();
+
+    print_current_counter(
+        format_args!(
+            "{} (Finished after {}ms)",
+            PREEMPTIVE_COUNTER_LIMIT,
+            end - start
+        ),
+        tid);
 }
 
 // Helpers
 
-fn print_current_counter(counter: usize, tid: usize) {
+fn print_current_counter(value: impl Display, tid: usize) {
     let mut terminal = terminal().lock();
     terminal.set_pos(5, 5 + tid);
     print_terminal!(
         &mut terminal,
         "Thread {}: {}",
         tid,
-        counter
+        value
     );
 }

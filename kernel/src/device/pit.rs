@@ -27,7 +27,7 @@ pub fn system_time() -> usize {
 pub fn wait(ms: usize) {
     let start_time = system_time();
     while system_time() - start_time < ms {
-        core::hint::spin_loop();
+        scheduler().yield_cpu();
     }
 }
 
