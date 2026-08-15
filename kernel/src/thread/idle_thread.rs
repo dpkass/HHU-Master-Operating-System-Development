@@ -14,7 +14,6 @@ use crate::thread::scheduler::scheduler;
 /// This function is run in its own thread to ensure that the scheduler always has at least one thread running.
 pub fn idle_thread() {
     loop {
-        println!("Idle Thread Output");
         scheduler().yield_cpu();
     }
 }

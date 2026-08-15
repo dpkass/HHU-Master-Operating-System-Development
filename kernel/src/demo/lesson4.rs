@@ -1,3 +1,5 @@
+use alloc::vec::Vec;
+
 /*
  * Contains demos for coroutines and threads.
  *
@@ -7,9 +9,9 @@
  */
 use crate::coroutine::coroutine::Coroutine;
 use crate::device::terminal::terminal;
+use crate::library::once::Once;
 use crate::thread::scheduler::scheduler;
 use crate::thread::thread::Thread;
-use log::info;
 
 /// A demo function showcasing coroutines.
 /// It starts three coroutines, each incrementing a counter and printing it to the terminal in an endless loop.
@@ -51,17 +53,84 @@ fn coroutine_loop(coroutine: &mut Coroutine) {
     }
 }
 
+static THREADS: usize = 5;
+static INTERVAL: usize = 100;
+
+static KILLS_THREAD: Once<Vec<(usize, usize, usize, bool, usize)>> = Once::new();
+
 /// A demo function showcasing threads.
-/// It starts three threads, each incrementing a counter and printing it to the terminal in an endless loop.
+/// It starts THREADS threads, each incrementing a counter and printing it to the terminal in an endless loop.
 /// The threads yield the CPU to the next thread after each print.
-/// The first thread also kills the other two threads after a certain number of iterations and finally exits itself, ending the demo.
+/// Each thread also kills its successor after a certain number of iterations, then the root thread finally exits itself.
 pub fn thread_demo() {
+    let mut threads: Vec<_> = (1..THREADS)
+          .map(|_| Thread::new(killer_thread_entry))
+          .collect();
+
+    threads.push(Thread::new(happy_thread_entry));
+
+    let kills: Vec<_>  = threads
+        .windows(2)
+        .enumerate()
+        .map(|(index, pair)| (
+            pair[0].id(),
+            pair[1].id(),
+            (THREADS - index - 1) * INTERVAL,
+            index == 0,
+            INTERVAL))
+        .collect();
+
+    KILLS_THREAD.init(|| kills);
+
+    for thread in threads { scheduler().ready(thread); }
+
+    println!("Thread Demo:");
     scheduler().schedule();
 }
 
-/// The function executed by each thread in the thread demo.
-/// It increments a counter and prints it to the terminal in an endless loop,
-/// yielding the CPU to the next thread after each print.
-fn thread_entry() {
-    todo!("lesson4::thread_entry() is not implemented yet.");
+fn happy_thread_entry() {
+    let mut counter = 0;
+    let tid = scheduler().get_active_tid();
+
+    loop {
+        counter += 1;
+        print_current_counter(counter, tid);
+        scheduler().yield_cpu();
+    }
+}
+
+fn killer_thread_entry() {
+    let mut counter = 0;
+    let tid = scheduler().get_active_tid();
+    let (_, to_kill_id, kill_at, exit_after_kill, exit_delay) = KILLS_THREAD
+          .get()
+          .expect("Kill mapping is not initialized")
+          .iter()
+          .find(|v| v.0 == tid)
+          .expect("Killer thread has no target");
+
+    loop {
+        if counter == *kill_at {
+            scheduler().kill(*to_kill_id);
+        }
+        if *exit_after_kill && counter == *kill_at + *exit_delay {
+            scheduler().exit();
+        }
+
+        counter += 1;
+        print_current_counter(counter, tid);
+
+        scheduler().yield_cpu();
+    }
+}
+
+fn print_current_counter(counter: usize, tid: usize) {
+    let mut terminal = terminal().lock();
+    terminal.set_pos(5, 5 + tid);
+    print_terminal!(
+        &mut terminal,
+        "Thread {}: {}",
+        tid,
+        counter
+    );
 }
