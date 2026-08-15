@@ -10,6 +10,7 @@
 use alloc::boxed::Box;
 use core::fmt::Display;
 use core::{fmt, ptr};
+use crate::allocator;
 use crate::library::once::Once;
 use crate::library::queue::LinkedQueue;
 use crate::library::spinlock::Spinlock;
@@ -41,6 +42,7 @@ pub unsafe extern "C" fn unlock_scheduler() {
 /// It contains the active thread and the ready queue with all other threads.
 /// The state is contained in its own struct so that it can be locked via a mutex.
 struct SchedulerState {
+    initialized: bool,
     active_thread: Option<Box<Thread>>,
     ready_queue: LinkedQueue<Box<Thread>>
 }
@@ -56,6 +58,7 @@ impl Scheduler {
     /// and an idle thread as the active thread.
     pub fn new() -> Self {
         let state = SchedulerState {
+            initialized: false,
             active_thread: Some(Thread::new(idle_thread)),
             ready_queue: LinkedQueue::new(),
         };
@@ -74,6 +77,8 @@ impl Scheduler {
     /// This function must only be called once.
     pub fn schedule(&self) {
         let mut state = self.state.lock();
+
+        state.initialized = true;
 
         // The active thread is never None, since we must at least have the idle thread.
         state.active_thread.as_mut().unwrap().start();
@@ -109,7 +114,13 @@ impl Scheduler {
 
     /// Yield the CPU and switch to the next thread in the ready queue.
     pub fn yield_cpu(&self) {
-        let mut state = self.state.lock();
+        let Some(mut state) = self.state.try_lock() else {
+            return;
+        };
+
+        if !state.initialized || allocator::global::is_allocator_locked() {
+            return;
+        }
 
         let Some(mut next) = state.ready_queue.dequeue() else {
            return;

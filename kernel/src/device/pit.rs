@@ -12,6 +12,7 @@ use crate::device::cpu::IoPort;
 use crate::device::{framebuffer, terminal};
 use crate::device::pic::{Irq, PIC};
 use crate::device::terminal::framebuffer;
+use crate::interrupt;
 use crate::interrupt::dispatcher::{IntVectors, InterruptVector};
 use crate::interrupt::isr::ISR;
 use crate::library::once::Once;
@@ -45,6 +46,9 @@ const NANOSECONDS_PER_TICK: usize = 1_000_000_000 / TIMER_FREQUENCY;
 
 /// The interval at which the timer should generate interrupts (1 ms).
 const TIMER_INTERRUPT_INTERVAL_MS: usize = 1;
+
+/// The interval at which the thread should be switched.
+const THREAD_INTERRUPT_INTERVAL_MS: usize = 10;
 
 /// Global timer instance
 static TIMER: Once<Timer> = Once::new();
@@ -85,20 +89,23 @@ impl ISR for TimerISR {
     fn trigger(&self) {
         SYSTEM_TIME.fetch_add(self.interval_ms, Ordering::Relaxed);
 
-        let Some(mut framebuffer) = framebuffer().try_lock() else {
-            return;
-        };
+        let time = system_time();
 
-        let index =
-              (system_time() % SPINNER_CYCLE_MS)
-              * SPINNER_CHARS.len() / SPINNER_CYCLE_MS;
-        let spinner_char = SPINNER_CHARS[index];
-        let x = framebuffer.width - framebuffer::CHAR_WIDTH;
-        framebuffer.draw_char(
-            spinner_char, x, 0,
-            terminal::DEFAULT_FG_COLOR,
-            terminal::DEFAULT_BG_COLOR
-        );
+        if let Some(mut framebuffer) = framebuffer().try_lock() {
+            let index = (time % SPINNER_CYCLE_MS) * SPINNER_CHARS.len() / SPINNER_CYCLE_MS;
+            let spinner_char = SPINNER_CHARS[index];
+            let x = framebuffer.width - framebuffer::CHAR_WIDTH;
+            framebuffer.draw_char(
+                spinner_char, x, 0,
+                terminal::DEFAULT_FG_COLOR,
+                terminal::DEFAULT_BG_COLOR,
+            );
+        }
+
+        if time % THREAD_INTERRUPT_INTERVAL_MS == 0 {
+            unsafe { interrupt::dispatcher::unlock_int_vectors(); }
+            scheduler().yield_cpu();
+        }
     }
 }
 
