@@ -8,7 +8,7 @@
 
 use core::fmt::Write;
 use log::{Metadata, Record};
-use crate::device::serial::COM1;
+use crate::device::{pit::system_time, serial::COM1};
 use core::sync::atomic::{AtomicBool, Ordering};
 
 /// A simple logger implementing the `log::Log` trait, writing to the serial port (COM1).
@@ -38,8 +38,11 @@ impl log::Log for Logger {
 
     /// Print a log record to the serial port.
     fn log(&self, record: &Record) {
+        let time_ms = system_time();
         // TODO: Write the log message to the serial port.
-        let msg = format_args!("[0.000][{}][{}@{}] {}\n",
+        let msg = format_args!("[{}.{:03}][{}][{}@{}] {}\n",
+            time_ms / 1000,
+            time_ms % 1000,
             level_abbreviation(record.level()),
             record.file().and_then(|s| s.rsplit("/").next()).unwrap_or("unknown"),
             record.line().unwrap_or(0),
