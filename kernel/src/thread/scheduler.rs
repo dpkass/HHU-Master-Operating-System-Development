@@ -109,12 +109,37 @@ impl Scheduler {
 
     /// Yield the CPU and switch to the next thread in the ready queue.
     pub fn yield_cpu(&self) {
-        todo!("Scheduler::yield_cpu() is not implemented yet.");
+        let mut state = self.state.lock();
+
+        let Some(mut next) = state.ready_queue.dequeue() else {
+           return;
+        };
+        let mut current = state.active_thread.take().unwrap();
+
+        let next_ptr = ptr::from_mut(next.as_mut());
+        let current_ptr = ptr::from_mut(current.as_mut());
+
+        state.active_thread = Some(next);
+        state.ready_queue.enqueue(current);
+
+        unsafe {
+            Thread::switch(current_ptr, next_ptr);
+        }
     }
 
     /// Kill the thread with the given ID by removing it from the ready queue.
     pub fn kill(&self, to_kill_id: usize) {
-        todo!("Scheduler::kill() is not implemented yet.");
+        let mut state = self.state.lock();
+
+        if state.ready_queue.remove(|t| t.id() == to_kill_id) {
+            return;
+        }
+
+        if let Some(current) = state.active_thread.as_ref()
+            && current.id() == to_kill_id {
+            drop(state);
+            self.exit();
+        }
     }
 }
 

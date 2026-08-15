@@ -56,7 +56,7 @@ fn coroutine_loop(coroutine: &mut Coroutine) {
 /// The threads yield the CPU to the next thread after each print.
 /// The first thread also kills the other two threads after a certain number of iterations and finally exits itself, ending the demo.
 pub fn thread_demo() {
-    todo!("lesson4::thread_demo() is not implemented yet.");
+    scheduler().schedule();
 }
 
 /// The function executed by each thread in the thread demo.

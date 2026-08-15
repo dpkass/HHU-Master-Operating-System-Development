@@ -28,6 +28,7 @@ unsafe extern "C" fn thread_start(stack_ptr: usize) {
     naked_asm!(
         // load current
         "mov rsp, rdi",
+        "call unlock_scheduler",
         "popfq",
         "pop rbp",
         "pop rdi",
@@ -77,6 +78,7 @@ unsafe extern "C" fn thread_switch(current_stack_ptr: *mut usize, next_stack: us
 
         // load next
         "mov rsp, rsi",
+        "call unlock_scheduler",
         "popfq",
         "pop rbp",
         "pop rdi",
