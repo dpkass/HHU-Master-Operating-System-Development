@@ -19,13 +19,14 @@
 
 use alloc::collections::BTreeMap;
 use log::{debug, error, info, warn};
+use tar_no_std::TarArchiveRef;
 use uefi::mem::memory_map::MemoryMapOwned;
 use crate::allocator::global;
-use crate::demo::lesson4;
 use crate::device::framebuffer::Framebuffer;
 use crate::device::pic::PIC;
 use crate::device::serial::COM1;
 use crate::device::{cpu, keyboard, pit, terminal};
+use crate::filesystem::tarfs::{self, filesystem};
 use crate::interrupt::dispatcher::init_interrupt_dispatcher;
 use crate::interrupt::idt::idt;
 use crate::logger::Logger;
@@ -106,6 +107,18 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
         debug!("No boot options provided");
     }
 
+    info!("Initializing filesystem from initrd");
+
+    let module_tag = multiboot
+        .find_tag::<multiboot::ModuleTag>(multiboot::TagType::Module)
+        .expect("Missing initrd module");
+    let initrd = module_tag.as_slice();
+    debug!("Found initrd module with {} bytes", initrd.len());
+
+    let archive = TarArchiveRef::new(initrd).expect("Failed to parse initrd TAR archive");
+    tarfs::init_filesystem(archive);
+    info!("Filesystem initialized");
+
     info!("Initializing interrupt dispatcher");
     init_interrupt_dispatcher();
 
@@ -124,7 +137,12 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
 
     info!("Boot sequence finished");
 
-    lesson4::preemptive_multithreading_demo();
+    let handle = filesystem().open("test.txt").unwrap();
+    let mut buffer = [0u8; 128];
+    let bytes_read = filesystem().read(handle, &mut buffer).unwrap();
+    filesystem().close(handle).unwrap();
+    let content = core::str::from_utf8(&buffer[..bytes_read]).unwrap();
+    println!("{}", content);
 
     // Endless loop, as we cannot return from main().
     loop {}

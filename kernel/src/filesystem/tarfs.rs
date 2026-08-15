@@ -81,8 +81,7 @@ impl TarFs {
         TarFs {
             archive,
             open_handles: Spinlock::new(BTreeMap::new()),
-            next_handle:
-            AtomicUsize::new(0)
+            next_handle: AtomicUsize::new(0),
         }
     }
 
@@ -101,7 +100,20 @@ impl TarFs {
         }
 
         // Find the entry in the archive matching the given path.
-        todo!("tarfs::open() is not yet implemented");
+        let Some(found) = self.archive
+            .entries()
+            .find(|e| e.filename()
+                .as_str()
+                .is_ok_and(|name| name == path))
+        else {
+            return Err(FsError::FileNotFound);
+        };
+
+        let open_file = OpenFile { data: found, position: 0 };
+        let handle = FileHandle(self.next_handle_id());
+        self.open_handles.lock().insert(handle, open_file);
+
+        Ok(handle)
     }
 
     /// Read data from an opened file into the provided buffer.
@@ -111,7 +123,22 @@ impl TarFs {
     /// If the file is already at the end at the start of the read operation, an `FsError::EndOfFile` error is returned.
     /// If the provided file handle is invalid, an `FsError::InvalidHandle` error is returned.
     pub fn read(&self, handle: FileHandle, buffer: &mut [u8]) -> Result<usize, FsError> {
-        todo!("tarfs::read() is not yet implemented");
+        let mut open_handles = self.open_handles.lock();
+        let file = open_handles.get_mut(&handle)
+            .ok_or(FsError::InvalidHandle)?;
+
+        if file.position >= file.data.size() {
+            return Err(FsError::EndOfFile);
+        }
+
+        let read_bytes = min(buffer.len(), file.data.size() - file.position);
+        buffer[..read_bytes].copy_from_slice(
+            &file.data.data()[file.position..file.position + read_bytes]
+        );
+
+        file.position += read_bytes;
+
+        Ok(read_bytes)
     }
 
     /// Seek to a new position within an opened file.
@@ -120,12 +147,38 @@ impl TarFs {
     /// The function returns the new position within the file after seeking.
     /// If the provided file handle is invalid, an `FsError::InvalidHandle` error is returned.
     pub fn seek(&self, handle: FileHandle, offset: isize, mode: SeekMode) -> Result<usize, FsError> {
-        todo!("tarfs::seek() is not yet implemented");
+        let mut open_handles = self.open_handles.lock();
+        let file = open_handles.get_mut(&handle)
+            .ok_or(FsError::InvalidHandle)?;
+
+        let new_pos = match mode {
+            SeekMode::Start => offset,
+            SeekMode::Current => file.position as isize + offset,
+            SeekMode::End => file.data.size() as isize + offset,
+        }.clamp(0, file.data.size() as isize) as usize;
+
+        file.position = new_pos;
+        Ok(new_pos)
     }
-    
+
     /// Get the size of an opened file in bytes.
     /// If the provided file handle is invalid, an `FsError::InvalidHandle` error is returned.
     pub fn size(&self, handle: FileHandle) -> Result<usize, FsError> {
-        todo!("tarfs::size() is not yet implemented");
+        let mut open_handles = self.open_handles.lock();
+        let file = open_handles.get_mut(&handle)
+            .ok_or(FsError::InvalidHandle)?;
+
+        Ok(file.data.size())
+    }
+
+    /// Close an opened file and invalidate its handle.
+    /// After this function returns successfully, the handle can no longer be used.
+    /// If the provided file handle is invalid or already closed, an `FsError::InvalidHandle` error is returned.
+    pub fn close(&self, handle: FileHandle) -> Result<(), FsError> {
+        let mut open_handles = self.open_handles.lock();
+        open_handles.remove(&handle)
+            .ok_or(FsError::InvalidHandle)?;
+
+        Ok(())
     }
 }
