@@ -44,7 +44,8 @@ pub unsafe extern "C" fn unlock_scheduler() {
 struct SchedulerState {
     initialized: bool,
     active_thread: Option<Box<Thread>>,
-    ready_queue: LinkedQueue<Box<Thread>>
+    ready_queue: LinkedQueue<Box<Thread>>,
+    terminated_threads: LinkedQueue<Box<Thread>>,
 }
 
 /// Represents the scheduler.
@@ -61,6 +62,7 @@ impl Scheduler {
             initialized: false,
             active_thread: Some(Thread::new(idle_thread)),
             ready_queue: LinkedQueue::new(),
+            terminated_threads: LinkedQueue::new(),
         };
 
         Scheduler { state: Spinlock::new(state) }
@@ -100,15 +102,18 @@ impl Scheduler {
         // The idle thread never exits, so there must be at least one thread in the queue.
         let next = state.ready_queue.dequeue().unwrap();
 
+        let current_ptr = ptr::from_mut(current.as_mut());
+
         // Set the dequeued thread as the active thread,
         // overwriting the current one, which we want to exit.
         state.active_thread = Some(next);
+        state.terminated_threads.enqueue(current);
 
         unsafe {
             // Switch to the next thread.
             // `current` still contains the old thread we want to exit,
             // while `state.active_thread` contains the next one.
-            Thread::switch(current.as_mut(), state.active_thread.as_mut().unwrap().as_mut());
+            Thread::switch(current_ptr, state.active_thread.as_mut().unwrap().as_mut());
         }
     }
 
@@ -151,6 +156,11 @@ impl Scheduler {
             drop(state);
             self.exit();
         }
+    }
+
+    pub fn cleanup_terminated_threads(&self) {
+        let mut state = self.state.lock();
+        while state.terminated_threads.dequeue().is_some() {}
     }
 }
 
