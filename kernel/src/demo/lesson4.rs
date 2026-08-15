@@ -127,8 +127,8 @@ fn killer_thread_entry() {
     }
 }
 
-static PREEMPTIVE_COUNTER_LIMIT: usize = 200;
-static PREEMPTIVE_WAIT_MS: usize = 30;
+static PREEMPTIVE_COUNTER_LIMIT: usize = 20000;
+static PREEMPTIVE_WAIT_MS: usize = 0;
 
 /// A demo for preemptive multithreading.
 /// It runs multiple counter threads without explicit yields and an additional thread that plays melodies.
