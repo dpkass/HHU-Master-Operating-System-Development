@@ -25,7 +25,7 @@ use crate::demo::lesson4;
 use crate::device::framebuffer::Framebuffer;
 use crate::device::pic::PIC;
 use crate::device::serial::COM1;
-use crate::device::{cpu, keyboard, terminal};
+use crate::device::{cpu, keyboard, pit, terminal};
 use crate::interrupt::dispatcher::init_interrupt_dispatcher;
 use crate::interrupt::idt::idt;
 use crate::logger::Logger;
@@ -116,6 +116,7 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
 
     info!("Initializing keyboard");
     keyboard::plugin();
+    pit::plugin();
 
     info!("Enabling interrupts");
     cpu::enable_int();

@@ -43,9 +43,9 @@ pub fn framebuffer() -> &'static Spinlock<Framebuffer> {
 }
 
 /// Default text foreground color.
-const DEFAULT_FG_COLOR: u32 = framebuffer::GREEN;
+pub const DEFAULT_FG_COLOR: u32 = framebuffer::GREEN;
 /// Default text background color.
-const DEFAULT_BG_COLOR: u32 = framebuffer::BLACK;
+pub const DEFAULT_BG_COLOR: u32 = framebuffer::BLACK;
 
 /// A simple terminal driver for text output on a framebuffer.
 /// It supports basic character output and a static cursor.
