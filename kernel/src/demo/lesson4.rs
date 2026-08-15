@@ -8,6 +8,8 @@ use alloc::vec::Vec;
  * License: GPLv3
  */
 use crate::coroutine::coroutine::Coroutine;
+use crate::demo::lesson2::speaker_demo;
+use crate::device::pit;
 use crate::device::terminal::terminal;
 use crate::library::once::Once;
 use crate::thread::scheduler::scheduler;
@@ -62,7 +64,7 @@ static KILLS_THREAD: Once<Vec<(usize, usize, usize, bool, usize)>> = Once::new()
 /// It starts THREADS threads, each incrementing a counter and printing it to the terminal in an endless loop.
 /// The threads yield the CPU to the next thread after each print.
 /// Each thread also kills its successor after a certain number of iterations, then the root thread finally exits itself.
-pub fn thread_demo() {
+pub fn cooperative_multithreading_demo() {
     let mut threads: Vec<_> = (1..THREADS)
           .map(|_| Thread::new(killer_thread_entry))
           .collect();
@@ -84,7 +86,7 @@ pub fn thread_demo() {
 
     for thread in threads { scheduler().ready(thread); }
 
-    println!("Thread Demo:");
+    println!("Cooperative Multithreading Demo:");
     scheduler().schedule();
 }
 
@@ -123,6 +125,36 @@ fn killer_thread_entry() {
         scheduler().yield_cpu();
     }
 }
+
+static PREEMPTIVE_COUNTER_LIMIT: usize = 100;
+static PREEMPTIVE_WAIT_MS: usize = 30;
+
+/// A demo for preemptive multithreading.
+/// It runs multiple counter threads without explicit yields and an additional thread that plays melodies.
+/// Counter threads wait after each output and terminate naturally after reaching a fixed limit.
+pub fn preemptive_multithreading_demo() {
+    let scheduler = scheduler();
+
+    for _ in 1..THREADS {
+        scheduler.ready(Thread::new(preemptive_counter_entry));
+    }
+    scheduler.ready(Thread::new(speaker_demo));
+
+    println!("Preemptive Multithreading Demo:");
+    scheduler.schedule();
+}
+
+/// Count without explicitly yielding the CPU, relying on PIT-based preemption for thread switches.
+fn preemptive_counter_entry() {
+    let tid = scheduler().get_active_tid();
+
+    for counter in 1..=PREEMPTIVE_COUNTER_LIMIT {
+        print_current_counter(counter, tid);
+        pit::wait(PREEMPTIVE_WAIT_MS);
+    }
+}
+
+// Helpers
 
 fn print_current_counter(counter: usize, tid: usize) {
     let mut terminal = terminal().lock();
