@@ -5,24 +5,50 @@
  *         Fabian Ruhland, Heinrich Heine University Duesseldorf, 2026-01-15
  * License: GPLv3
  */
-use log::info;
 use crate::coroutine::coroutine::Coroutine;
 use crate::device::terminal::terminal;
 use crate::thread::scheduler::scheduler;
 use crate::thread::thread::Thread;
+use log::info;
 
 /// A demo function showcasing coroutines.
 /// It starts three coroutines, each incrementing a counter and printing it to the terminal in an endless loop.
 /// The coroutines switch to the next coroutine after each print.
 pub fn coroutine_demo() {
-    todo!("lesson4::coroutine_demo() is not implemented yet.");
+    let mut co1 = Coroutine::new(coroutine_loop);
+    let mut co2 = Coroutine::new(coroutine_loop);
+    let mut co3 = Coroutine::new(coroutine_loop);
+
+    co1.set_next(&mut co2);
+    co2.set_next(&mut co3);
+    co3.set_next(&mut co1);
+
+    println!("Coroutine Demo:");
+    println!("This demo cannot be exited. Please reboot the system to get back to the menu.");
+    co1.start();
 }
 
 /// The function executed by each coroutine in the coroutine demo.
 /// It increments a counter and prints it to the terminal in an endless loop,
 /// switching to the next coroutine after each print.
 fn coroutine_loop(coroutine: &mut Coroutine) {
-    todo!("lesson4::coroutine_loop() is not implemented yet.");
+    let mut counter = 0u16;
+
+    loop {
+        counter += 1;
+
+        let mut terminal = terminal().lock();
+        terminal.set_pos(5, 5 + coroutine.id());
+        print_terminal!(
+            &mut terminal,
+            "Coroutine {}: {}",
+            coroutine.id(),
+            counter
+        );
+        drop(terminal);
+
+        coroutine.switch();
+    }
 }
 
 /// A demo function showcasing threads.

@@ -21,6 +21,7 @@ use alloc::collections::BTreeMap;
 use log::{debug, error, info, warn};
 use uefi::mem::memory_map::MemoryMapOwned;
 use crate::allocator::global;
+use crate::demo::lesson4;
 use crate::device::framebuffer::Framebuffer;
 use crate::device::pic::PIC;
 use crate::device::serial::COM1;
@@ -120,6 +121,8 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
     cpu::enable_int();
 
     info!("Boot sequence finished");
+
+    lesson4::coroutine_demo();
 
     // Endless loop, as we cannot return from main().
     loop {}
