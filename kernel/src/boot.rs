@@ -26,7 +26,7 @@ use crate::allocator::global;
 use crate::demo::lesson6;
 use crate::device::framebuffer::Framebuffer;
 use crate::device::pic::PIC;
-use crate::device::serial::COM1;
+use crate::device::serial::{COM1, COM3};
 use crate::device::{cpu, keyboard, pit, terminal};
 use crate::filesystem::tarfs::{self};
 use crate::interrupt::dispatcher::init_interrupt_dispatcher;
@@ -65,6 +65,7 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
     // The first thing to do is to initialize the serial port and logger.
     // Afterward, we can use logging macros like `info!()` and `error!()` and panic messages will also be logged.
     COM1.lock().init();
+    COM3.lock().init();
     if log::set_logger(&LOGGER).is_err() {
         panic!("Failed to initialize logger");
     }
@@ -143,7 +144,7 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
 
     info!("Boot sequence finished");
 
-    lesson6::peanut_gb::play("roms/2048.gb");
+    lesson6::peanut_gb::play("roms/2048.gb", Some("gameboy.sav"));
 
     // Endless loop, as we cannot return from main().
     loop {}

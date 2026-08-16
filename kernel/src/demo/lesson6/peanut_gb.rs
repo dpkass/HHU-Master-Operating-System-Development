@@ -10,13 +10,15 @@ use alloc::vec::Vec;
 use alloc::vec;
 use core::ffi::{c_char, c_int, c_size_t, c_void};
 use core::slice;
-use log::error;
+use log::{error, warn};
 use crate::device::key::Scancode;
 use crate::device::keyboard::keyboard_buffer;
 use crate::device::pit::{system_time, wait};
+use crate::device::serial::COM3;
 use crate::filesystem::tarfs::filesystem;
 use crate::library::once::Once;
 use crate::device::terminal::framebuffer;
+use crate::library::spinlock::Spinlock;
 
 unsafe extern "C" {
     /// Get the size of the `gb_s` structure (implemented in `peanut-gb.c`).
@@ -148,6 +150,8 @@ static PALETTE: &[u32] = &[
 /// The ROM file to be played by the emulator.
 static ROM: Once<Vec<u8>> = Once::new();
 
+static RAM: Spinlock<Vec<u8>> = Spinlock::new(Vec::new());
+
 /// Read a byte from the ROM file at the offset specified by `addr`.
 /// This is a callback function for the PeanutGB emulator.
 unsafe extern "C" fn gb_rom_read(_gb: *mut c_void, addr: u32) -> u8 {
@@ -159,8 +163,7 @@ unsafe extern "C" fn gb_rom_read(_gb: *mut c_void, addr: u32) -> u8 {
 ///
 /// This is mostly needed for save game support and part of an optional assignment.
 unsafe extern "C" fn gb_cart_ram_read(_gb: *mut c_void, addr: u32) -> u8 {
-    // TODO: Read a byte from the save RAM (optional assignment)
-    0
+    RAM.lock()[addr as usize]
 }
 
 /// Write a byte to the save RAM at the offset specified by `addr`.
@@ -168,7 +171,7 @@ unsafe extern "C" fn gb_cart_ram_read(_gb: *mut c_void, addr: u32) -> u8 {
 ///
 /// This is mostly needed for save game support and part of an optional assignment.
 unsafe extern "C" fn gb_cart_ram_write(_gb: *mut c_void, addr: u32, val: u8) {
-    // TODO: Write a byte to the save RAM (optional assignment)
+    RAM.lock()[addr as usize] = val;
 }
 
 static SCREEN_SIZE_MULTIPLIER: usize = 4;
@@ -214,7 +217,7 @@ unsafe extern "C" fn gb_error(_gb: *mut c_void, error: c_int, addr: u16) {
 }
 
 /// Play the given ROM file using the Peanut-GB emulator.
-pub fn play(rom_path: &str) {
+pub fn play(rom_path: &str, save_game_path: Option<&str>) {
     let fs = filesystem();
     let handle = fs.open(rom_path)
         .expect("Failed to open Game Boy ROM");
@@ -252,8 +255,39 @@ pub fn play(rom_path: &str) {
 
     unsafe { gb_init_lcd(gb.cast(), lcd_draw_line as *const c_void); }
 
+    let mut ram_size: c_size_t = 0;
+    let ram_size_code = unsafe { gb_get_save_size_s(gb.cast(), &mut ram_size) };
+    if ram_size_code != 0 {
+        panic!("Failed to determine Game Boy cartridge RAM size (error code: {})", ram_size_code);
+    }
+
+    let mut ram = vec![0u8; ram_size];
+
+    if let Some(path) = save_game_path {
+        let handle = fs.open(path).expect("Failed to open Game Boy save file");
+        let size = fs
+            .size(handle)
+            .expect("Failed to determine Game Boy save file size");
+
+        if size != ram_size {
+            warn!(
+                "Ignoring Game Boy save file with invalid size: expected {} bytes, found {} bytes",
+                ram_size,
+                size
+            );
+        } else if !ram.is_empty() {
+            fs.read(handle, &mut ram)
+                .expect("Failed to read Game Boy save file");
+        }
+
+        fs.close(handle)
+            .expect("Failed to close Game Boy save file");
+    }
+
+    *RAM.lock() = ram;
+
     loop {
-        handle_key_events(gb);
+        if handle_key_events(gb) { break; }
 
         let start_paint = system_time();
         unsafe { gb_run_frame(gb.cast()); }
@@ -261,9 +295,20 @@ pub fn play(rom_path: &str) {
 
         wait(MS_PER_FRAME.saturating_sub(paint_duration));
     }
+
+    framebuffer().lock().clear();
+    println!("Game closed, saving...");
+
+    let mut com3 = COM3.lock();
+    for byte in RAM.lock().get(..ram_size).unwrap() {
+        com3.write_byte(*byte);
+    }
+    println!("Game saved")
 }
 
-fn handle_key_events(gb: *mut u8) {
+/// Process pending keyboard events and update the emulated joypad state.
+/// Returns `true` when the user presses Escape to exit the emulator.
+fn handle_key_events(gb: *mut u8) -> bool {
     while let Some(key_event) = keyboard_buffer().pop_key_event() {
         if let Some(code) = key_event.scancode() {
             unsafe {
@@ -278,6 +323,7 @@ fn handle_key_events(gb: *mut u8) {
                     Scancode::Down => JoypadButton::Down as u8,
                     Scancode::Left => JoypadButton::Left as u8,
                     Scancode::Right => JoypadButton::Right as u8,
+                    Scancode::Escape if key_event.pressed() => return true,
                     _ => 0
                 };
 
@@ -289,4 +335,6 @@ fn handle_key_events(gb: *mut u8) {
             };
         }
     }
+
+    false
 }

@@ -12,6 +12,7 @@ use crate::device::cpu::IoPort;
 
 /// Standard COM port for kernel output via the logger
 pub static COM1: Spinlock<ComPort> = Spinlock::new(ComPort::new(ComBaseAddress::Com1));
+pub static COM3: Spinlock<ComPort> = Spinlock::new(ComPort::new(ComBaseAddress::Com3));
 
 #[allow(dead_code)]
 #[derive(Copy, Clone, Debug, PartialEq)]
@@ -86,9 +87,6 @@ impl ComPort {
 
     /// Write a single byte to the COM port.
     pub fn write_byte(&mut self, byte: u8) {
-        if byte == b'\n' {
-            self.write_byte(b'\r');
-        }
         while !self.is_ready_to_write() {
             core::hint::spin_loop();
         }
@@ -106,10 +104,12 @@ impl ComPort {
 // We only need to implement the `write_str()` method, which writes a string to the serial port.
 // This allows formatted output via the `write_fmt()` method provided by the `fmt::Write` trait.
 impl fmt::Write for ComPort {
-    /// Write a string to the COM port by iterating over each byte in the string and writing it using `write_byte()`.
+    /// Write a string to the COM port, converting each newline (`\n`) to `\r\n` for terminal output.
     fn write_str(&mut self, s: &str) -> fmt::Result {
-        // TODO: Write the string using write_byte()
         for b in s.bytes() {
+            if b == b'\n' {
+                self.write_byte(b'\r');
+            }
             self.write_byte(b);
         }
         Ok(())
