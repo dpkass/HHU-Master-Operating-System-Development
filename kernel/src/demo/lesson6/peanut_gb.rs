@@ -7,9 +7,16 @@
  */
 
 use alloc::vec::Vec;
-use core::ffi::{c_char, c_int, c_size_t, c_void, CStr};
+use alloc::vec;
+use core::ffi::{c_char, c_int, c_size_t, c_void};
+use core::slice;
 use log::error;
+use crate::device::key::Scancode;
+use crate::device::keyboard::keyboard_buffer;
+use crate::device::pit::{system_time, wait};
+use crate::filesystem::tarfs::filesystem;
 use crate::library::once::Once;
+use crate::device::terminal::framebuffer;
 
 unsafe extern "C" {
     /// Get the size of the `gb_s` structure (implemented in `peanut-gb.c`).
@@ -144,8 +151,7 @@ static ROM: Once<Vec<u8>> = Once::new();
 /// Read a byte from the ROM file at the offset specified by `addr`.
 /// This is a callback function for the PeanutGB emulator.
 unsafe extern "C" fn gb_rom_read(_gb: *mut c_void, addr: u32) -> u8 {
-    // TODO: Read a byte from the ROM file.
-    0
+    ROM.get().unwrap()[addr as usize]
 }
 
 /// Read a byte from the save RAM at the offset specified by `addr`.
@@ -170,7 +176,14 @@ unsafe extern "C" fn gb_cart_ram_write(_gb: *mut c_void, addr: u32, val: u8) {
 /// Each pixel is represented by a single byte, whose first two bits represent the color index.
 /// The other bits are used for Game Boy Color emulation, but are ignored in this implementation.
 unsafe extern "C" fn lcd_draw_line(_gb: *mut c_void, pixels: *const u8, line: u8) {
-    // TODO: Render the line to the framebuffer
+    let pixels = unsafe { slice::from_raw_parts(pixels, GB_SCREEN_RES.0) };
+
+    let mut framebuffer = framebuffer().lock();
+    for (x, pixel) in pixels.iter().enumerate() {
+        let color_index = pixel & 0b11;
+        let color = PALETTE[color_index as usize];
+        framebuffer.draw_pixel(x, line as usize, color);
+    }
 }
 
 /// Handle emulation errors.
@@ -182,5 +195,78 @@ unsafe extern "C" fn gb_error(_gb: *mut c_void, error: c_int, addr: u16) {
 
 /// Play the given ROM file using the Peanut-GB emulator.
 pub fn play(rom_path: &str) {
-    todo!("peanut-gb demo is not yet implemented");
+    let fs = filesystem();
+    let handle = fs.open(rom_path)
+        .expect("Failed to open Game Boy ROM");
+    let size = fs.size(handle)
+        .expect("Failed to determine Game Boy ROM size");
+    let mut data = vec![0u8; size];
+    fs.read(handle, &mut data)
+        .expect("Failed to read Game Boy ROM");
+    fs.close(handle)
+        .expect("Failed to close Game Boy ROM");
+
+    ROM.init(|| data);
+
+    let gb_size = usize::try_from(unsafe { gb_size() })
+        .expect("Peanut-GB returned an invalid state size");
+    let mut gb_s = Vec::<u8>::with_capacity(gb_size);
+    let gb = gb_s.as_mut_ptr();
+
+    let init = unsafe {
+        gb_init(
+            gb.cast(),
+            gb_rom_read,
+            gb_cart_ram_read,
+            gb_cart_ram_write,
+            gb_error,
+            core::ptr::null()
+        )
+    };
+
+    let init_error = GbInitError::try_from(init).expect("Peanut-GB returned an unknown initialization error");
+
+    if init_error != GbInitError::NoError {
+        panic!("Gameboy initialization failed with error {:?}", init_error);
+    }
+
+    unsafe { gb_init_lcd(gb.cast(), lcd_draw_line as *const c_void); }
+
+    loop {
+        handle_key_events(gb);
+
+        let start_paint = system_time();
+        unsafe { gb_run_frame(gb.cast()); }
+        let paint_duration = system_time() - start_paint;
+
+        wait(MS_PER_FRAME.saturating_sub(paint_duration));
+    }
+}
+
+fn handle_key_events(gb: *mut u8) {
+    while let Some(key_event) = keyboard_buffer().pop_key_event() {
+        if let Some(code) = key_event.scancode() {
+            unsafe {
+                let button_state = gb_get_joypad_ptr(gb.cast());
+
+                let bit = match code {
+                    Scancode::A => JoypadButton::A as u8,
+                    Scancode::S => JoypadButton::B as u8,
+                    Scancode::Enter => JoypadButton::Select as u8,
+                    Scancode::Space => JoypadButton::Start as u8,
+                    Scancode::Up => JoypadButton::Up as u8,
+                    Scancode::Down => JoypadButton::Down as u8,
+                    Scancode::Left => JoypadButton::Left as u8,
+                    Scancode::Right => JoypadButton::Right as u8,
+                    _ => 0
+                };
+
+                if key_event.pressed() {
+                    *button_state &= !bit;
+                } else {
+                    *button_state |= bit;
+                }
+            };
+        }
+    }
 }

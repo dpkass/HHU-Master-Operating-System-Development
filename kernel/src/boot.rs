@@ -7,6 +7,7 @@
 
 #![no_std]
 #![feature(abi_x86_interrupt)]
+#![feature(c_size_t)]
 #![feature(unsafe_cell_access)]
 
 // Silence compiler warnings.
@@ -22,6 +23,7 @@ use log::{debug, error, info, warn};
 use tar_no_std::TarArchiveRef;
 use uefi::mem::memory_map::MemoryMapOwned;
 use crate::allocator::global;
+use crate::demo::lesson6;
 use crate::device::framebuffer::Framebuffer;
 use crate::device::pic::PIC;
 use crate::device::serial::COM1;
@@ -136,15 +138,12 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
     info!("Enabling interrupts");
     cpu::enable_int();
 
+    info!("Initialize Screen");
+    draw_background_image();
+
     info!("Boot sequence finished");
 
-    let bitmap = Bitmap::read_from_file("heine.bmp").unwrap().unwrap();
-    let mut framebuffer = terminal::framebuffer().lock();
-    // draw center
-    framebuffer.draw_bitmap(&bitmap, 300, 150);
-    // draw cut-off
-    framebuffer.draw_bitmap(&bitmap, 700, 400);
-
+    lesson6::peanut_gb::play("roms/2048.gb");
 
     // Endless loop, as we cannot return from main().
     loop {}
@@ -176,6 +175,12 @@ fn handle_command_line_options(cmdline: &multiboot::CommandLineTag) {
             Err(_) => warn!("Invalid log_to_terminal value '{}'", value),
         }
     }
+}
+
+fn draw_background_image() {
+    let bitmap = Bitmap::read_from_file("heine.bmp").unwrap().unwrap();
+    let mut framebuffer = terminal::framebuffer().lock();
+    framebuffer.draw_bitmap(&bitmap, 291, 172);
 }
 
 /// Exit UEFI boot services.
