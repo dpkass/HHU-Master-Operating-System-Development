@@ -197,13 +197,19 @@ impl Scheduler {
 
     /// Move threads whose wake-up time has been reached back into the ready queue.
     pub fn wake_due_threads(&self) {
-        let mut state = self.state.lock();
-        let time = system_time();
+        let Some(mut state) = self.state.try_lock() else {
+            return;
+        };
 
+        if !state.initialized || allocator::global::is_allocator_locked() {
+            return;
+        }
+
+        let time = system_time();
         let extracted: Vec<_> = state
             .sleeping_threads
-            .extract_if(.., |e| e.0 <= time)
-            .map(|e| e.1)
+            .extract_if(.., |(wake_time, _)| *wake_time <= time)
+            .map(|(_, thread)| thread)
             .collect();
 
         for thread in extracted {

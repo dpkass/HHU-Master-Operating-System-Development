@@ -103,6 +103,7 @@ impl ISR for TimerISR {
         }
 
         if time % THREAD_INTERRUPT_INTERVAL_MS == 0 {
+            scheduler().wake_due_threads();
             unsafe { interrupt::dispatcher::unlock_int_vectors(); }
             scheduler().yield_cpu();
         }
