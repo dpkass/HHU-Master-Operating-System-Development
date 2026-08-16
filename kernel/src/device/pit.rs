@@ -50,9 +50,6 @@ const TIMER_INTERRUPT_INTERVAL_MS: usize = 1;
 /// The interval at which the thread should be switched.
 const THREAD_INTERRUPT_INTERVAL_MS: usize = 10;
 
-/// The interrupt interval at which ready threads should receive a priority boost.
-const THREAD_AGING_INTERRUPT_INTERVAL_MS: usize = 100;
-
 /// Global timer instance
 static TIMER: Once<Timer> = Once::new();
 
@@ -103,10 +100,6 @@ impl ISR for TimerISR {
                 terminal::DEFAULT_FG_COLOR,
                 terminal::DEFAULT_BG_COLOR,
             );
-        }
-
-        if time % THREAD_AGING_INTERRUPT_INTERVAL_MS == 0 {
-            scheduler().age_ready_threads();
         }
 
         if time % THREAD_INTERRUPT_INTERVAL_MS == 0 {

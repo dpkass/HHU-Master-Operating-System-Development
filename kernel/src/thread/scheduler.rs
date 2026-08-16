@@ -26,6 +26,9 @@ pub const PRIORITY_LEVELS: u8 = 11;
 /// Priority assigned to threads created without an explicit priority.
 pub const DEFAULT_PRIORITY: u8 = 5;
 
+/// The interval at which ready threads should receive a priority boost.
+const THREAD_AGING_INTERVAL_MS: usize = 100;
+
 /// Global scheduler instance
 static SCHEDULER: Once<Scheduler> = Once::new();
 
@@ -52,6 +55,7 @@ pub unsafe extern "C" fn unlock_scheduler() {
 /// The state is contained in its own struct so that it can be locked via a mutex.
 struct SchedulerState {
     initialized: bool,
+    last_aging_time: usize,
     active_thread: Option<Box<Thread>>,
     ready_queues: [LinkedQueue<Box<Thread>>; PRIORITY_LEVELS as usize],
     sleeping_threads: Vec<(usize, Box<Thread>)>,
@@ -80,6 +84,7 @@ impl Scheduler {
     pub fn new() -> Self {
         let state = SchedulerState {
             initialized: false,
+            last_aging_time: system_time(),
             active_thread: Some(Thread::new_with_priority(idle_thread, 0)),
             ready_queues: core::array::from_fn(|_| LinkedQueue::new()),
             sleeping_threads: Vec::new(),
@@ -164,6 +169,8 @@ impl Scheduler {
     }
 
     fn switch_to_next(state: &mut SchedulerState, action: CurrentThreadAction) -> bool {
+        Self::age_ready_threads_if_due(state);
+
         let mut current = state.active_thread.take().unwrap();
         let current_id = current.id();
         let current_ptr = ptr::from_mut(current.as_mut());
@@ -257,11 +264,13 @@ impl Scheduler {
         }
     }
 
-    /// Promote all waiting threads by one priority level to reduce starvation.
-    pub fn age_ready_threads(&self) {
-        let Some(mut state) = self.try_lock_active_state() else {
+    /// Promote ready threads by one priority level when the aging interval has elapsed.
+    /// A promoted thread returns to its stored base priority after becoming ready again.
+    fn age_ready_threads_if_due(state: &mut SchedulerState) {
+        let time = system_time();
+        if time - state.last_aging_time < THREAD_AGING_INTERVAL_MS {
             return;
-        };
+        }
 
         for prio in (0..state.ready_queues.len() - 1).rev() {
             loop {
@@ -272,6 +281,8 @@ impl Scheduler {
                 state.ready_queues[prio + 1].enqueue(thread);
             }
         }
+
+        state.last_aging_time = time;
     }
 
     fn try_lock_active_state(&self) -> Option<SpinlockGuard<'_, SchedulerState>> {
