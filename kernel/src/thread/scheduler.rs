@@ -15,7 +15,7 @@ use crate::allocator;
 use crate::device::pit::system_time;
 use crate::library::once::Once;
 use crate::library::queue::LinkedQueue;
-use crate::library::spinlock::Spinlock;
+use crate::library::spinlock::{Spinlock, SpinlockGuard};
 use crate::thread::idle_thread::idle_thread;
 use crate::thread::thread::Thread;
 
@@ -55,6 +55,12 @@ struct SchedulerState {
 /// It is round-robin-based and uses a queue to manage the threads.
 pub struct Scheduler {
     state: Spinlock<SchedulerState>,
+}
+
+enum CurrentThreadAction {
+    Ready,
+    SleepUntil(usize),
+    Terminate,
 }
 
 impl Scheduler {
@@ -100,79 +106,48 @@ impl Scheduler {
     /// Terminate the current (calling) thread and switch to the next one.
     pub fn exit(&self) {
         let mut state = self.state.lock();
-
-        // The active thread is never None, since we must at least have the idle thread.
-        let mut current = state.active_thread.take().unwrap();
-        // The idle thread never exits, so there must be at least one thread in the queue.
-        let next = state.ready_queue.dequeue().unwrap();
-
-        let current_ptr = ptr::from_mut(current.as_mut());
-
-        // Set the dequeued thread as the active thread,
-        // overwriting the current one, which we want to exit.
-        state.active_thread = Some(next);
-        state.terminated_threads.enqueue(current);
-
-        unsafe {
-            // Switch to the next thread.
-            // `current` still contains the old thread we want to exit,
-            // while `state.active_thread` contains the next one.
-            Thread::switch(current_ptr, state.active_thread.as_mut().unwrap().as_mut());
-        }
+        assert!(
+            Self::switch_to_next(&mut state, CurrentThreadAction::Terminate),
+            "Cannot terminate the active thread without another ready thread"
+        );
     }
 
     /// Yield the CPU and switch to the next thread in the ready queue.
     pub fn yield_cpu(&self) {
-        let Some(mut state) = self.state.try_lock() else {
-            return;
-        };
-
-        if !state.initialized || allocator::global::is_allocator_locked() {
-            return;
-        }
-
-        let Some(mut next) = state.ready_queue.dequeue() else {
-           return;
-        };
-        let mut current = state.active_thread.take().unwrap();
-
-        let next_ptr = ptr::from_mut(next.as_mut());
-        let current_ptr = ptr::from_mut(current.as_mut());
-
-        state.active_thread = Some(next);
-        state.ready_queue.enqueue(current);
-
-        unsafe {
-            Thread::switch(current_ptr, next_ptr);
+        if let Some(mut state) = self.try_lock_active_state() {
+            Self::switch_to_next(&mut state, CurrentThreadAction::Ready);
         }
     }
 
     /// Suspend the active thread for at least the given duration and switch to the next ready thread.
     pub fn sleep(&self, duration_ms: usize) {
-        let Some(mut state) = self.state.try_lock() else {
-            return;
-        };
-
-        if !state.initialized || allocator::global::is_allocator_locked() {
-            return;
+        if let Some(mut state) = self.try_lock_active_state() {
+            Self::switch_to_next(&mut state, CurrentThreadAction::SleepUntil(system_time() + duration_ms));
         }
+    }
 
+    fn switch_to_next(state: &mut SchedulerState, action: CurrentThreadAction) -> bool {
         let Some(mut next) = state.ready_queue.dequeue() else {
-            return;
+           return false;
         };
         let mut current = state.active_thread.take().unwrap();
 
         let next_ptr = ptr::from_mut(next.as_mut());
         let current_ptr = ptr::from_mut(current.as_mut());
 
-        let wake_time = system_time() + duration_ms;
-
         state.active_thread = Some(next);
-        state.sleeping_threads.push((wake_time, current));
+
+        match action {
+            CurrentThreadAction::Ready => state.ready_queue.enqueue(current),
+            CurrentThreadAction::SleepUntil(wake_time) => state.sleeping_threads.push((wake_time, current)),
+            CurrentThreadAction::Terminate => state.terminated_threads.enqueue(current),
+        }
 
         unsafe {
             Thread::switch(current_ptr, next_ptr);
         }
+
+        true
     }
 
     /// Kill the thread with the given ID by removing it from the ready queue.
@@ -190,6 +165,7 @@ impl Scheduler {
         }
     }
 
+    /// Remove all terminated threads and release their allocated resources.
     pub fn cleanup_terminated_threads(&self) {
         let mut state = self.state.lock();
         while state.terminated_threads.dequeue().is_some() {}
@@ -197,13 +173,9 @@ impl Scheduler {
 
     /// Move threads whose wake-up time has been reached back into the ready queue.
     pub fn wake_due_threads(&self) {
-        let Some(mut state) = self.state.try_lock() else {
+        let Some(mut state) = self.try_lock_active_state() else {
             return;
         };
-
-        if !state.initialized || allocator::global::is_allocator_locked() {
-            return;
-        }
 
         let time = system_time();
         let extracted: Vec<_> = state
@@ -215,6 +187,12 @@ impl Scheduler {
         for thread in extracted {
             state.ready_queue.enqueue(thread);
         }
+    }
+
+    fn try_lock_active_state(&self) -> Option<SpinlockGuard<'_, SchedulerState>> {
+        self.state.try_lock().filter(|state| {
+            state.initialized && !allocator::global::is_allocator_locked()
+        })
     }
 }
 
