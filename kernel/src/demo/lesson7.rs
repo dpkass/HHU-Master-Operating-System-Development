@@ -5,13 +5,14 @@
  * License: GPLv3
  */
 use crate::device::cpu::IoPort;
-use crate::device::pit::{system_time, wait};
+use crate::device::pit::system_time;
 use crate::device::pci::{pci_bus, Command};
 use crate::device::terminal::terminal;
 use crate::library::input;
 use crate::library::once::Once;
 use crate::thread::scheduler::scheduler;
 use crate::thread::thread::Thread;
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 const FAST_SLEEP_MS: usize = 250;
 const MEDIUM_SLEEP_MS: usize = 500;
@@ -19,13 +20,26 @@ const SLOW_SLEEP_MS: usize = 1000;
 const JOIN_WORK_STEPS: usize = 5;
 const JOIN_WORK_INTERVAL_MS: usize = 500;
 const JOIN_WAITER_INTERVAL_MS: usize = 250;
-const PRIORITY_DEMO_STEPS: usize = 10;
-const PRIORITY_DEMO_STEP_MS: usize = 250;
+const PRIORITY_DISPLAY_INTERVAL_MS: usize = 100;
 const LOW_PRIORITY: u8 = 1;
 const MEDIUM_PRIORITY: u8 = 5;
 const HIGH_PRIORITY: u8 = 10;
+const PRIORITY_THREAD_PRIORITIES: [u8; 4] = [
+    LOW_PRIORITY,
+    MEDIUM_PRIORITY,
+    MEDIUM_PRIORITY,
+    HIGH_PRIORITY,
+];
+const PRIORITY_THREAD_ROWS: [usize; 4] = [5, 6, 7, 8];
 
 static JOIN_TARGET_TID: Once<usize> = Once::new();
+static PRIORITY_THREAD_IDS: Once<[usize; 4]> = Once::new();
+static PRIORITY_COUNTERS: [AtomicUsize; 4] = [
+    AtomicUsize::new(0),
+    AtomicUsize::new(0),
+    AtomicUsize::new(0),
+    AtomicUsize::new(0),
+];
 
 /// Demonstrate non-blocking thread sleep with three independently scheduled wake-up intervals.
 pub fn sleep_demo() {
@@ -154,55 +168,85 @@ fn join_waiter(row: usize) {
     }
 }
 
-/// Demonstrate strict priority scheduling with round-robin queues per priority level.
+/// Demonstrate strict priority scheduling, round-robin queues, and starvation prevention through aging.
 pub fn priority_demo() {
     terminal().lock().clear();
     println!("Scheduler Priority Demo:");
-    println!("Highest priority runs first; equal priorities alternate. Reboot to exit.\n");
+    println!("Higher priorities run first; equal priorities alternate.");
+    println!("Aging lets every waiting thread make progress.");
+    println!("Counters are periodic snapshots of continuously running workers.");
+    println!("Reboot to exit.\n");
 
     let low = Thread::new_with_priority(low_priority_thread, LOW_PRIORITY);
     let medium_one = Thread::new_with_priority(medium_priority_thread_one, MEDIUM_PRIORITY);
     let medium_two = Thread::new_with_priority(medium_priority_thread_two, MEDIUM_PRIORITY);
     let high = Thread::new_with_priority(high_priority_thread, HIGH_PRIORITY);
+    let thread_ids = *PRIORITY_THREAD_IDS.init(|| [
+        low.id(),
+        medium_one.id(),
+        medium_two.id(),
+        high.id(),
+    ]);
 
-    display_priority_thread(low.id(), LOW_PRIORITY, 5, "Ready", 0);
-    display_priority_thread(medium_one.id(), MEDIUM_PRIORITY, 6, "Ready", 0);
-    display_priority_thread(medium_two.id(), MEDIUM_PRIORITY, 7, "Ready", 0);
-    display_priority_thread(high.id(), HIGH_PRIORITY, 8, "Ready", 0);
+    for index in 0..PRIORITY_COUNTERS.len() {
+        display_priority_thread(
+            thread_ids[index],
+            PRIORITY_THREAD_PRIORITIES[index],
+            PRIORITY_THREAD_ROWS[index],
+            "Ready",
+            0,
+        );
+    }
 
     let scheduler = scheduler();
     scheduler.ready(low);
     scheduler.ready(medium_one);
     scheduler.ready(medium_two);
     scheduler.ready(high);
+    scheduler.ready(Thread::new_with_priority(priority_display_thread, HIGH_PRIORITY));
     scheduler.schedule();
 }
 
 fn low_priority_thread() {
-    priority_thread(LOW_PRIORITY, 5);
+    priority_thread(0);
 }
 
 fn medium_priority_thread_one() {
-    priority_thread(MEDIUM_PRIORITY, 6);
+    priority_thread(1);
 }
 
 fn medium_priority_thread_two() {
-    priority_thread(MEDIUM_PRIORITY, 7);
+    priority_thread(2);
 }
 
 fn high_priority_thread() {
-    priority_thread(HIGH_PRIORITY, 8);
+    priority_thread(3);
 }
 
-fn priority_thread(priority: u8, row: usize) {
-    let tid = scheduler().get_active_tid();
-
-    for counter in 1..=PRIORITY_DEMO_STEPS {
-        display_priority_thread(tid, priority, row, "Running", counter);
-        wait(PRIORITY_DEMO_STEP_MS);
+fn priority_thread(index: usize) {
+    loop {
+        PRIORITY_COUNTERS[index].fetch_add(1, Ordering::Relaxed);
     }
+}
 
-    display_priority_thread(tid, priority, row, "Terminated", PRIORITY_DEMO_STEPS);
+fn priority_display_thread() {
+    let thread_ids = PRIORITY_THREAD_IDS
+        .get()
+        .expect("Priority demo thread IDs are not initialized");
+
+    loop {
+        for index in 0..PRIORITY_COUNTERS.len() {
+            display_priority_thread(
+                thread_ids[index],
+                PRIORITY_THREAD_PRIORITIES[index],
+                PRIORITY_THREAD_ROWS[index],
+                "Running",
+                PRIORITY_COUNTERS[index].load(Ordering::Relaxed),
+            );
+        }
+
+        scheduler().sleep(PRIORITY_DISPLAY_INTERVAL_MS);
+    }
 }
 
 fn display_priority_thread(tid: usize, priority: u8, row: usize, state: &str, counter: usize) {
