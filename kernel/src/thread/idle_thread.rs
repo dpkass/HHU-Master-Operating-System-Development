@@ -15,6 +15,7 @@ use crate::thread::scheduler::scheduler;
 pub fn idle_thread() {
     loop {
         scheduler().cleanup_terminated_threads();
+        scheduler().wake_due_threads();
         scheduler().yield_cpu();
     }
 }

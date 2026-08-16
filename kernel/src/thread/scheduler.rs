@@ -8,9 +8,11 @@
  */
 
 use alloc::boxed::Box;
+use alloc::vec::Vec;
 use core::fmt::Display;
 use core::{fmt, ptr};
 use crate::allocator;
+use crate::device::pit::system_time;
 use crate::library::once::Once;
 use crate::library::queue::LinkedQueue;
 use crate::library::spinlock::Spinlock;
@@ -45,6 +47,7 @@ struct SchedulerState {
     initialized: bool,
     active_thread: Option<Box<Thread>>,
     ready_queue: LinkedQueue<Box<Thread>>,
+    sleeping_threads: Vec<(usize, Box<Thread>)>,
     terminated_threads: LinkedQueue<Box<Thread>>,
 }
 
@@ -62,6 +65,7 @@ impl Scheduler {
             initialized: false,
             active_thread: Some(Thread::new(idle_thread)),
             ready_queue: LinkedQueue::new(),
+            sleeping_threads: Vec::new(),
             terminated_threads: LinkedQueue::new(),
         };
 
@@ -143,6 +147,34 @@ impl Scheduler {
         }
     }
 
+    /// Suspend the active thread for at least the given duration and switch to the next ready thread.
+    pub fn sleep(&self, duration_ms: usize) {
+        let Some(mut state) = self.state.try_lock() else {
+            return;
+        };
+
+        if !state.initialized || allocator::global::is_allocator_locked() {
+            return;
+        }
+
+        let Some(mut next) = state.ready_queue.dequeue() else {
+            return;
+        };
+        let mut current = state.active_thread.take().unwrap();
+
+        let next_ptr = ptr::from_mut(next.as_mut());
+        let current_ptr = ptr::from_mut(current.as_mut());
+
+        let wake_time = system_time() + duration_ms;
+
+        state.active_thread = Some(next);
+        state.sleeping_threads.push((wake_time, current));
+
+        unsafe {
+            Thread::switch(current_ptr, next_ptr);
+        }
+    }
+
     /// Kill the thread with the given ID by removing it from the ready queue.
     pub fn kill(&self, to_kill_id: usize) {
         let mut state = self.state.lock();
@@ -161,6 +193,22 @@ impl Scheduler {
     pub fn cleanup_terminated_threads(&self) {
         let mut state = self.state.lock();
         while state.terminated_threads.dequeue().is_some() {}
+    }
+
+    /// Move threads whose wake-up time has been reached back into the ready queue.
+    pub fn wake_due_threads(&self) {
+        let mut state = self.state.lock();
+        let time = system_time();
+
+        let extracted: Vec<_> = state
+            .sleeping_threads
+            .extract_if(.., |e| e.0 <= time)
+            .map(|e| e.1)
+            .collect();
+
+        for thread in extracted {
+            state.ready_queue.enqueue(thread);
+        }
     }
 }
 
