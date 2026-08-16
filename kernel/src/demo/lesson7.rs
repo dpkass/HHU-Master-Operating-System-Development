@@ -9,12 +9,18 @@ use crate::device::pit::system_time;
 use crate::device::pci::{pci_bus, Command};
 use crate::device::terminal::terminal;
 use crate::library::input;
+use crate::library::once::Once;
 use crate::thread::scheduler::scheduler;
 use crate::thread::thread::Thread;
 
 const FAST_SLEEP_MS: usize = 250;
 const MEDIUM_SLEEP_MS: usize = 500;
 const SLOW_SLEEP_MS: usize = 1000;
+const JOIN_WORK_STEPS: usize = 5;
+const JOIN_WORK_INTERVAL_MS: usize = 500;
+const JOIN_WAITER_INTERVAL_MS: usize = 250;
+
+static JOIN_TARGET_TID: Once<usize> = Once::new();
 
 /// Demonstrate non-blocking thread sleep with three independently scheduled wake-up intervals.
 pub fn sleep_demo() {
@@ -62,6 +68,84 @@ fn sleeping_thread(interval_ms: usize, row: usize) {
         drop(terminal);
 
         scheduler.sleep(interval_ms);
+    }
+}
+
+/// Demonstrate that joining suspends a thread until its target terminates.
+pub fn join_demo() {
+    terminal().lock().clear();
+    println!("Scheduler Join Demo:");
+    println!("The waiting thread resumes after the worker terminates. Reboot to exit.\n");
+
+    let scheduler = scheduler();
+    let worker = Thread::new(join_worker);
+    JOIN_TARGET_TID.init(|| worker.id());
+
+    scheduler.ready(Thread::new(join_waiter_one));
+    scheduler.ready(Thread::new(join_waiter_two));
+    scheduler.ready(worker);
+    scheduler.schedule();
+}
+
+fn join_worker() {
+    let scheduler = scheduler();
+    let tid = scheduler.get_active_tid();
+
+    for step in 1..=JOIN_WORK_STEPS {
+        let mut terminal_guard = terminal().lock();
+        terminal_guard.set_pos(5, 5);
+        print_terminal!(&mut terminal_guard, "Thread {} (Worker): {}", tid, step);
+        drop(terminal_guard);
+
+        scheduler.sleep(JOIN_WORK_INTERVAL_MS);
+    }
+
+    let mut terminal_guard = terminal().lock();
+    terminal_guard.set_pos(5, 5);
+    print_terminal!(&mut terminal_guard, "Thread {} (Worker): Terminated.", tid);
+    drop(terminal_guard);
+}
+
+fn join_waiter_one() {
+    join_waiter(6);
+}
+
+fn join_waiter_two() {
+    join_waiter(7);
+}
+
+fn join_waiter(row: usize) {
+    let scheduler = scheduler();
+    let tid = scheduler.get_active_tid();
+    let target_tid = *JOIN_TARGET_TID.get().expect("Join target TID is not initialized");
+
+    let mut terminal_guard = terminal().lock();
+    terminal_guard.set_pos(5, row);
+    print_terminal!(
+        &mut terminal_guard,
+        "Thread {} (Waiter): Waiting for thread {}...",
+        tid,
+        target_tid
+    );
+    drop(terminal_guard);
+
+    scheduler.join(target_tid);
+
+    let mut counter = 0usize;
+    loop {
+        counter += 1;
+
+        let mut terminal_guard = terminal().lock();
+        terminal_guard.set_pos(5, row);
+        print_terminal!(
+            &mut terminal_guard,
+            "Thread {} (Waiter): Resumed. Counter: {}",
+            tid,
+            counter
+        );
+        drop(terminal_guard);
+
+        scheduler.sleep(JOIN_WAITER_INTERVAL_MS);
     }
 }
 
