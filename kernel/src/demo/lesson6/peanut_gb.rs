@@ -6,19 +6,19 @@
  * License: GPLv3
  */
 
-use alloc::vec::Vec;
-use alloc::vec;
-use core::ffi::{c_char, c_int, c_size_t, c_void};
-use core::slice;
-use log::{error, warn};
 use crate::device::key::Scancode;
 use crate::device::keyboard::keyboard_buffer;
 use crate::device::pit::{system_time, wait};
 use crate::device::serial::COM3;
+use crate::device::terminal::framebuffer;
 use crate::filesystem::tarfs::filesystem;
 use crate::library::once::Once;
-use crate::device::terminal::framebuffer;
 use crate::library::spinlock::Spinlock;
+use alloc::vec;
+use alloc::vec::Vec;
+use core::ffi::{c_char, c_int, c_size_t, c_void};
+use core::slice;
+use log::{error, warn};
 
 unsafe extern "C" {
     /// Get the size of the `gb_s` structure (implemented in `peanut-gb.c`).
@@ -38,12 +38,14 @@ unsafe extern "C" {
     /// The `priv_data` parameter can be used to pass additional data to the emulator,
     /// but is currently unused in this implementation.
     /// The other parameters are function pointers and crucial for the emulator to function.
-    fn gb_init(gb: *mut c_void,
-               gb_rom_read: unsafe extern "C" fn(*mut c_void, u32) -> u8,
-               gb_cart_ram_read: unsafe extern "C" fn(*mut c_void, u32) -> u8,
-               gb_cart_ram_write: unsafe extern "C" fn(*mut c_void, u32, u8),
-               gb_error: unsafe extern "C" fn(*mut c_void, i32, u16),
-               priv_data: *const c_void) -> c_int;
+    fn gb_init(
+        gb: *mut c_void,
+        gb_rom_read: unsafe extern "C" fn(*mut c_void, u32) -> u8,
+        gb_cart_ram_read: unsafe extern "C" fn(*mut c_void, u32) -> u8,
+        gb_cart_ram_write: unsafe extern "C" fn(*mut c_void, u32, u8),
+        gb_error: unsafe extern "C" fn(*mut c_void, i32, u16),
+        priv_data: *const c_void,
+    ) -> c_int;
 
     /// Initialize the LCD of the PeanutGB emulator.
     /// This function must be called after the emulator has been initialized.
@@ -98,7 +100,7 @@ impl TryFrom<c_int> for GbError {
             1 => Ok(GbError::InvalidOpcode),
             2 => Ok(GbError::InvalidRead),
             3 => Ok(GbError::InvalidWrite),
-            _ => Err(())
+            _ => Err(()),
         }
     }
 }
@@ -109,7 +111,7 @@ enum GbInitError {
     NoError = 0,
     CartridgeUnsupported,
     InvalidChecksum,
-    UnknownError = 0xff
+    UnknownError = 0xff,
 }
 
 impl TryFrom<c_int> for GbInitError {
@@ -121,7 +123,7 @@ impl TryFrom<c_int> for GbInitError {
             1 => Ok(GbInitError::CartridgeUnsupported),
             2 => Ok(GbInitError::InvalidChecksum),
             3 => Ok(GbInitError::UnknownError),
-            _ => Err(())
+            _ => Err(()),
         }
     }
 }
@@ -199,11 +201,7 @@ unsafe extern "C" fn lcd_draw_line(_gb: *mut c_void, pixels: *const u8, line: u8
 
         for i in 0..SCREEN_SIZE_MULTIPLIER {
             for j in 0..SCREEN_SIZE_MULTIPLIER {
-                framebuffer.draw_pixel(
-                    offset_x + x + i,
-                    offset_y + line + j,
-                    color
-                );
+                framebuffer.draw_pixel(offset_x + x + i, offset_y + line + j, color);
             }
         }
     }
@@ -218,21 +216,14 @@ unsafe extern "C" fn gb_error(_gb: *mut c_void, error: c_int, addr: u16) {
 
 /// Play the given ROM file using the Peanut-GB emulator.
 pub fn play(rom_path: &str, save_game_path: Option<&str>) {
-    let fs = filesystem();
-    let handle = fs.open(rom_path)
-        .expect("Failed to open Game Boy ROM");
-    let size = fs.size(handle)
-        .expect("Failed to determine Game Boy ROM size");
-    let mut data = vec![0u8; size];
-    fs.read(handle, &mut data)
-        .expect("Failed to read Game Boy ROM");
-    fs.close(handle)
-        .expect("Failed to close Game Boy ROM");
+    let data = filesystem()
+        .read_all(rom_path)
+        .expect("Failed to load Game Boy ROM");
 
     ROM.init(|| data);
 
-    let gb_size = usize::try_from(unsafe { gb_size() })
-        .expect("Peanut-GB returned an invalid state size");
+    let gb_size =
+        usize::try_from(unsafe { gb_size() }).expect("Peanut-GB returned an invalid state size");
     let mut gb_s = Vec::<u8>::with_capacity(gb_size);
     let gb = gb_s.as_mut_ptr();
 
@@ -243,54 +234,59 @@ pub fn play(rom_path: &str, save_game_path: Option<&str>) {
             gb_cart_ram_read,
             gb_cart_ram_write,
             gb_error,
-            core::ptr::null()
+            core::ptr::null(),
         )
     };
 
-    let init_error = GbInitError::try_from(init).expect("Peanut-GB returned an unknown initialization error");
+    let init_error =
+        GbInitError::try_from(init).expect("Peanut-GB returned an unknown initialization error");
 
     if init_error != GbInitError::NoError {
         panic!("Gameboy initialization failed with error {:?}", init_error);
     }
 
-    unsafe { gb_init_lcd(gb.cast(), lcd_draw_line as *const c_void); }
+    unsafe {
+        gb_init_lcd(gb.cast(), lcd_draw_line as *const c_void);
+    }
 
     let mut ram_size: c_size_t = 0;
     let ram_size_code = unsafe { gb_get_save_size_s(gb.cast(), &mut ram_size) };
     if ram_size_code != 0 {
-        panic!("Failed to determine Game Boy cartridge RAM size (error code: {})", ram_size_code);
+        panic!(
+            "Failed to determine Game Boy cartridge RAM size (error code: {})",
+            ram_size_code
+        );
     }
 
     let mut ram = vec![0u8; ram_size];
 
     if let Some(path) = save_game_path {
-        let handle = fs.open(path).expect("Failed to open Game Boy save file");
-        let size = fs
-            .size(handle)
-            .expect("Failed to determine Game Boy save file size");
+        let save_data = filesystem()
+            .read_all(path)
+            .expect("Failed to load Game Boy save file");
 
-        if size != ram_size {
+        if save_data.len() == ram_size {
+            ram = save_data;
+        } else {
             warn!(
                 "Ignoring Game Boy save file with invalid size: expected {} bytes, found {} bytes",
                 ram_size,
-                size
+                save_data.len()
             );
-        } else if !ram.is_empty() {
-            fs.read(handle, &mut ram)
-                .expect("Failed to read Game Boy save file");
         }
-
-        fs.close(handle)
-            .expect("Failed to close Game Boy save file");
     }
 
     *RAM.lock() = ram;
 
     loop {
-        if handle_key_events(gb) { break; }
+        if handle_key_events(gb) {
+            break;
+        }
 
         let start_paint = system_time();
-        unsafe { gb_run_frame(gb.cast()); }
+        unsafe {
+            gb_run_frame(gb.cast());
+        }
         let paint_duration = system_time() - start_paint;
 
         wait(MS_PER_FRAME.saturating_sub(paint_duration));
@@ -324,7 +320,7 @@ fn handle_key_events(gb: *mut u8) -> bool {
                     Scancode::Left => JoypadButton::Left as u8,
                     Scancode::Right => JoypadButton::Right as u8,
                     Scancode::Escape if key_event.pressed() => return true,
-                    _ => 0
+                    _ => 0,
                 };
 
                 if key_event.pressed() {

@@ -5,9 +5,8 @@
  * License: GPLv3
  */
 
-use alloc::vec;
+use crate::filesystem::tarfs::{FsError, filesystem};
 use alloc::vec::Vec;
-use crate::filesystem::tarfs::{filesystem, FsError};
 
 /// Represents a bitmap image loaded from a BMP file.
 /// The pixel data is stored as a vector of 32-bit color values in ARGB format.
@@ -80,14 +79,7 @@ impl Bitmap {
     /// Returns `Ok(None)` if the file is not a valid or supported BMP image.
     /// Returns `Err(FsError)` if there was an error reading the file.
     pub fn read_from_file(path: &str) -> Result<Option<Bitmap>, FsError> {
-        let filesystem = filesystem();
-        let file = filesystem.open(path)?;
-        let size = filesystem.size(file)?;
-
-        let mut bmp_data = vec![0u8; size];
-        filesystem.read(file, &mut bmp_data)?;
-        filesystem.close(file)?;
-
+        let bmp_data = filesystem().read_all(path)?;
         Ok(Bitmap::from_bytes(&bmp_data))
     }
 
@@ -97,20 +89,15 @@ impl Bitmap {
     pub fn from_bytes(data: &[u8]) -> Option<Bitmap> {
         // Get a reference to the BMP file header inside the given byte slice
         let header_slice = &data[..size_of::<BitmapFileHeader>()];
-        let header = unsafe {
-            &*(header_slice.as_ptr() as *const BitmapFileHeader)
-        };
+        let header = unsafe { &*(header_slice.as_ptr() as *const BitmapFileHeader) };
 
-        if data.len() != header.file_size as usize
-        || !Self::verify_bitmap(*header)
-        {
+        if data.len() != header.file_size as usize || !Self::verify_bitmap(*header) {
             return None;
         }
 
         let BitmapInfoHeader { width, height, .. } = header.info_header;
         let width = usize::try_from(width).ok()?;
         let height = usize::try_from(height).ok()?;
-
 
         let data_offset = header.data_offset as usize;
         let row_size = (width * 3).next_multiple_of(4);
@@ -127,7 +114,7 @@ impl Bitmap {
 
         Some(Bitmap {
             header: *header,
-            pixel_data
+            pixel_data,
         })
     }
 
@@ -147,10 +134,10 @@ impl Bitmap {
         } = info_header;
 
         signature == *b"BM"
-        && header_size == 40
-        && color_planes == 1
-        && bits_per_pixel == 24
-        && compression == Compression::None
+            && header_size == 40
+            && color_planes == 1
+            && bits_per_pixel == 24
+            && compression == Compression::None
     }
 
     /// Get the width of the bitmap in pixels.

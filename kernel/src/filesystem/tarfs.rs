@@ -5,12 +5,14 @@
  * License: GPLv3
  */
 
+use crate::library::once::Once;
+use crate::library::spinlock::Spinlock;
 use alloc::collections::BTreeMap;
+use alloc::vec;
+use alloc::vec::Vec;
 use core::cmp::min;
 use core::sync::atomic::{AtomicUsize, Ordering};
 use tar_no_std::{ArchiveEntry, TarArchiveRef};
-use crate::library::once::Once;
-use crate::library::spinlock::Spinlock;
 
 /// Global TarFs filesystem instance.
 /// This instance is initialized once during kernel startup with a tar archive reference.
@@ -52,7 +54,7 @@ pub enum FsError {
     /// The provided file handle is invalid (e.g. not opened or already closed).
     InvalidHandle,
     /// The file has reached the end and no more data can be read.
-    EndOfFile
+    EndOfFile,
 }
 
 /// Modes for seeking within a file, specifying the reference point for the offset.
@@ -62,7 +64,7 @@ pub enum SeekMode {
     /// Seek from the current position in the file.
     Current,
     /// Seek from the end of the file.
-    End
+    End,
 }
 
 /// An open file in the TarFs filesystem, containing the archive entry and the current read position.
@@ -100,16 +102,18 @@ impl TarFs {
         }
 
         // Find the entry in the archive matching the given path.
-        let Some(found) = self.archive
+        let Some(found) = self
+            .archive
             .entries()
-            .find(|e| e.filename()
-                .as_str()
-                .is_ok_and(|name| name == path))
+            .find(|e| e.filename().as_str().is_ok_and(|name| name == path))
         else {
             return Err(FsError::FileNotFound);
         };
 
-        let open_file = OpenFile { data: found, position: 0 };
+        let open_file = OpenFile {
+            data: found,
+            position: 0,
+        };
         let handle = FileHandle(self.next_handle_id());
         self.open_handles.lock().insert(handle, open_file);
 
@@ -124,7 +128,8 @@ impl TarFs {
     /// If the provided file handle is invalid, an `FsError::InvalidHandle` error is returned.
     pub fn read(&self, handle: FileHandle, buffer: &mut [u8]) -> Result<usize, FsError> {
         let mut open_handles = self.open_handles.lock();
-        let file = open_handles.get_mut(&handle)
+        let file = open_handles
+            .get_mut(&handle)
             .ok_or(FsError::InvalidHandle)?;
 
         if file.position >= file.data.size() {
@@ -132,9 +137,8 @@ impl TarFs {
         }
 
         let read_bytes = min(buffer.len(), file.data.size() - file.position);
-        buffer[..read_bytes].copy_from_slice(
-            &file.data.data()[file.position..file.position + read_bytes]
-        );
+        buffer[..read_bytes]
+            .copy_from_slice(&file.data.data()[file.position..file.position + read_bytes]);
 
         file.position += read_bytes;
 
@@ -146,16 +150,23 @@ impl TarFs {
     /// Negative offsets are allowed. The resulting position is clamped to the valid range of the file (0 to file size).
     /// The function returns the new position within the file after seeking.
     /// If the provided file handle is invalid, an `FsError::InvalidHandle` error is returned.
-    pub fn seek(&self, handle: FileHandle, offset: isize, mode: SeekMode) -> Result<usize, FsError> {
+    pub fn seek(
+        &self,
+        handle: FileHandle,
+        offset: isize,
+        mode: SeekMode,
+    ) -> Result<usize, FsError> {
         let mut open_handles = self.open_handles.lock();
-        let file = open_handles.get_mut(&handle)
+        let file = open_handles
+            .get_mut(&handle)
             .ok_or(FsError::InvalidHandle)?;
 
         let new_pos = match mode {
             SeekMode::Start => offset,
             SeekMode::Current => file.position as isize + offset,
             SeekMode::End => file.data.size() as isize + offset,
-        }.clamp(0, file.data.size() as isize) as usize;
+        }
+        .clamp(0, file.data.size() as isize) as usize;
 
         file.position = new_pos;
         Ok(new_pos)
@@ -165,7 +176,8 @@ impl TarFs {
     /// If the provided file handle is invalid, an `FsError::InvalidHandle` error is returned.
     pub fn size(&self, handle: FileHandle) -> Result<usize, FsError> {
         let mut open_handles = self.open_handles.lock();
-        let file = open_handles.get_mut(&handle)
+        let file = open_handles
+            .get_mut(&handle)
             .ok_or(FsError::InvalidHandle)?;
 
         Ok(file.data.size())
@@ -176,9 +188,20 @@ impl TarFs {
     /// If the provided file handle is invalid or already closed, an `FsError::InvalidHandle` error is returned.
     pub fn close(&self, handle: FileHandle) -> Result<(), FsError> {
         let mut open_handles = self.open_handles.lock();
-        open_handles.remove(&handle)
-            .ok_or(FsError::InvalidHandle)?;
+        open_handles.remove(&handle).ok_or(FsError::InvalidHandle)?;
 
         Ok(())
+    }
+
+    /// Read the complete contents of the file at the given path.
+    pub fn read_all(&self, path: &str) -> Result<Vec<u8>, FsError> {
+        let handle = self.open(path)?;
+        let size = self.size(handle)?;
+        let mut buffer = vec![0u8; size];
+        if !buffer.is_empty() {
+            self.read(handle, &mut buffer)?;
+        }
+        self.close(handle)?;
+        Ok(buffer)
     }
 }
