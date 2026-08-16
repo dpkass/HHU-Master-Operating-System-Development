@@ -5,7 +5,7 @@
  * License: GPLv3
  */
 use crate::device::cpu::IoPort;
-use crate::device::pit::system_time;
+use crate::device::pit::{system_time, wait};
 use crate::device::pci::{pci_bus, Command};
 use crate::device::terminal::terminal;
 use crate::library::input;
@@ -19,6 +19,11 @@ const SLOW_SLEEP_MS: usize = 1000;
 const JOIN_WORK_STEPS: usize = 5;
 const JOIN_WORK_INTERVAL_MS: usize = 500;
 const JOIN_WAITER_INTERVAL_MS: usize = 250;
+const PRIORITY_DEMO_STEPS: usize = 10;
+const PRIORITY_DEMO_STEP_MS: usize = 250;
+const LOW_PRIORITY: u8 = 1;
+const MEDIUM_PRIORITY: u8 = 5;
+const HIGH_PRIORITY: u8 = 10;
 
 static JOIN_TARGET_TID: Once<usize> = Once::new();
 
@@ -147,6 +152,71 @@ fn join_waiter(row: usize) {
 
         scheduler.sleep(JOIN_WAITER_INTERVAL_MS);
     }
+}
+
+/// Demonstrate strict priority scheduling with round-robin queues per priority level.
+pub fn priority_demo() {
+    terminal().lock().clear();
+    println!("Scheduler Priority Demo:");
+    println!("Highest priority runs first; equal priorities alternate. Reboot to exit.\n");
+
+    let low = Thread::new_with_priority(low_priority_thread, LOW_PRIORITY);
+    let medium_one = Thread::new_with_priority(medium_priority_thread_one, MEDIUM_PRIORITY);
+    let medium_two = Thread::new_with_priority(medium_priority_thread_two, MEDIUM_PRIORITY);
+    let high = Thread::new_with_priority(high_priority_thread, HIGH_PRIORITY);
+
+    display_priority_thread(low.id(), LOW_PRIORITY, 5, "Ready", 0);
+    display_priority_thread(medium_one.id(), MEDIUM_PRIORITY, 6, "Ready", 0);
+    display_priority_thread(medium_two.id(), MEDIUM_PRIORITY, 7, "Ready", 0);
+    display_priority_thread(high.id(), HIGH_PRIORITY, 8, "Ready", 0);
+
+    let scheduler = scheduler();
+    scheduler.ready(low);
+    scheduler.ready(medium_one);
+    scheduler.ready(medium_two);
+    scheduler.ready(high);
+    scheduler.schedule();
+}
+
+fn low_priority_thread() {
+    priority_thread(LOW_PRIORITY, 5);
+}
+
+fn medium_priority_thread_one() {
+    priority_thread(MEDIUM_PRIORITY, 6);
+}
+
+fn medium_priority_thread_two() {
+    priority_thread(MEDIUM_PRIORITY, 7);
+}
+
+fn high_priority_thread() {
+    priority_thread(HIGH_PRIORITY, 8);
+}
+
+fn priority_thread(priority: u8, row: usize) {
+    let tid = scheduler().get_active_tid();
+
+    for counter in 1..=PRIORITY_DEMO_STEPS {
+        display_priority_thread(tid, priority, row, "Running", counter);
+        wait(PRIORITY_DEMO_STEP_MS);
+    }
+
+    display_priority_thread(tid, priority, row, "Terminated", PRIORITY_DEMO_STEPS);
+}
+
+fn display_priority_thread(tid: usize, priority: u8, row: usize, state: &str, counter: usize) {
+    let mut terminal_guard = terminal().lock();
+    terminal_guard.set_pos(5, row);
+    print_terminal!(
+        &mut terminal_guard,
+        "Thread {} (Priority {}): {}. Counter: {}",
+        tid,
+        priority,
+        state,
+        counter
+    );
+    drop(terminal_guard);
 }
 
 pub fn print_pci_devices() {

@@ -144,7 +144,7 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
 
     info!("Boot sequence finished");
 
-    lesson7::join_demo();
+    lesson7::priority_demo();
 
     // Endless loop, as we cannot return from main().
     loop {}
