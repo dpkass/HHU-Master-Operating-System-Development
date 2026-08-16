@@ -171,18 +171,38 @@ unsafe extern "C" fn gb_cart_ram_write(_gb: *mut c_void, addr: u32, val: u8) {
     // TODO: Write a byte to the save RAM (optional assignment)
 }
 
+static SCREEN_SIZE_MULTIPLIER: usize = 4;
+static SCALED_GB_SCREEN_RES: (usize, usize) = (
+    GB_SCREEN_RES.0 * SCREEN_SIZE_MULTIPLIER,
+    GB_SCREEN_RES.1 * SCREEN_SIZE_MULTIPLIER,
+);
+
 /// Draw a line of pixels from the Game Boy screen to the framebuffer.
 /// The buffer pointed to by `pixels` contains the pixel data for the line.
 /// Each pixel is represented by a single byte, whose first two bits represent the color index.
 /// The other bits are used for Game Boy Color emulation, but are ignored in this implementation.
 unsafe extern "C" fn lcd_draw_line(_gb: *mut c_void, pixels: *const u8, line: u8) {
+    let line = line as usize * SCREEN_SIZE_MULTIPLIER;
     let pixels = unsafe { slice::from_raw_parts(pixels, GB_SCREEN_RES.0) };
 
     let mut framebuffer = framebuffer().lock();
+    let offset_x = (framebuffer.width - SCALED_GB_SCREEN_RES.0) / 2;
+    let offset_y = (framebuffer.height - SCALED_GB_SCREEN_RES.1) / 2;
+
     for (x, pixel) in pixels.iter().enumerate() {
+        let x = x * SCREEN_SIZE_MULTIPLIER;
         let color_index = pixel & 0b11;
         let color = PALETTE[color_index as usize];
-        framebuffer.draw_pixel(x, line as usize, color);
+
+        for i in 0..SCREEN_SIZE_MULTIPLIER {
+            for j in 0..SCREEN_SIZE_MULTIPLIER {
+                framebuffer.draw_pixel(
+                    offset_x + x + i,
+                    offset_y + line + j,
+                    color
+                );
+            }
+        }
     }
 }
 
