@@ -257,6 +257,23 @@ impl Scheduler {
         }
     }
 
+    /// Promote all waiting threads by one priority level to reduce starvation.
+    pub fn age_ready_threads(&self) {
+        let Some(mut state) = self.try_lock_active_state() else {
+            return;
+        };
+
+        for prio in (0..state.ready_queues.len() - 1).rev() {
+            loop {
+                let Some(thread) = state.ready_queues[prio].dequeue() else {
+                    break;
+                };
+
+                state.ready_queues[prio + 1].enqueue(thread);
+            }
+        }
+    }
+
     fn try_lock_active_state(&self) -> Option<SpinlockGuard<'_, SchedulerState>> {
         self.state.try_lock().filter(|state| {
             state.initialized && !allocator::global::is_allocator_locked()
