@@ -23,7 +23,7 @@ use log::{debug, error, info, warn};
 use tar_no_std::TarArchiveRef;
 use uefi::mem::memory_map::MemoryMapOwned;
 use crate::allocator::global;
-use crate::demo::lesson6;
+use crate::demo::lesson7;
 use crate::device::framebuffer::Framebuffer;
 use crate::device::pic::PIC;
 use crate::device::serial::{COM1, COM3};
@@ -144,7 +144,7 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
 
     info!("Boot sequence finished");
 
-    lesson6::peanut_gb::play("roms/2048.gb", Some("gameboy.sav"));
+    lesson7::sleep_demo();
 
     // Endless loop, as we cannot return from main().
     loop {}

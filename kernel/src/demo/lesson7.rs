@@ -5,9 +5,65 @@
  * License: GPLv3
  */
 use crate::device::cpu::IoPort;
+use crate::device::pit::system_time;
 use crate::device::pci::{pci_bus, Command};
 use crate::device::terminal::terminal;
 use crate::library::input;
+use crate::thread::scheduler::scheduler;
+use crate::thread::thread::Thread;
+
+const FAST_SLEEP_MS: usize = 250;
+const MEDIUM_SLEEP_MS: usize = 500;
+const SLOW_SLEEP_MS: usize = 1000;
+
+/// Demonstrate non-blocking thread sleep with three independently scheduled wake-up intervals.
+pub fn sleep_demo() {
+    terminal().lock().clear();
+    println!("Scheduler Sleep Demo:");
+    println!("Each thread sleeps without blocking the others. Reboot to exit.\n");
+
+    let scheduler = scheduler();
+    scheduler.ready(Thread::new(fast_sleeper));
+    scheduler.ready(Thread::new(medium_sleeper));
+    scheduler.ready(Thread::new(slow_sleeper));
+    scheduler.schedule();
+}
+
+fn fast_sleeper() {
+    sleeping_thread(FAST_SLEEP_MS, 5);
+}
+
+fn medium_sleeper() {
+    sleeping_thread(MEDIUM_SLEEP_MS, 6);
+}
+
+fn slow_sleeper() {
+    sleeping_thread(SLOW_SLEEP_MS, 7);
+}
+
+fn sleeping_thread(interval_ms: usize, row: usize) {
+    let scheduler = scheduler();
+    let tid = scheduler.get_active_tid();
+    let mut counter = 0usize;
+
+    loop {
+        counter += 1;
+
+        let mut terminal = terminal().lock();
+        terminal.set_pos(5, row);
+        print_terminal!(
+            &mut terminal,
+            "Thread {}: {:<6} (interval: {} ms, time: {} ms)",
+            tid,
+            counter,
+            interval_ms,
+            system_time(),
+        );
+        drop(terminal);
+
+        scheduler.sleep(interval_ms);
+    }
+}
 
 pub fn print_pci_devices() {
     terminal().lock().clear();
