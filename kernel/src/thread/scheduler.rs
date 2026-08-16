@@ -20,6 +20,12 @@ use crate::library::spinlock::{Spinlock, SpinlockGuard};
 use crate::thread::idle_thread::idle_thread;
 use crate::thread::thread::Thread;
 
+/// Number of supported thread priority levels, ranging from 0 to 10.
+pub const PRIORITY_LEVELS: u8 = 11;
+
+/// Priority assigned to threads created without an explicit priority.
+pub const DEFAULT_PRIORITY: u8 = 5;
+
 /// Global scheduler instance
 static SCHEDULER: Once<Scheduler> = Once::new();
 
@@ -47,7 +53,7 @@ pub unsafe extern "C" fn unlock_scheduler() {
 struct SchedulerState {
     initialized: bool,
     active_thread: Option<Box<Thread>>,
-    ready_queue: LinkedQueue<Box<Thread>>,
+    ready_queues: [LinkedQueue<Box<Thread>>; PRIORITY_LEVELS as usize],
     sleeping_threads: Vec<(usize, Box<Thread>)>,
     joining_threads: Vec<(usize, Box<Thread>)>,
     terminated_threads: LinkedQueue<Box<Thread>>,
@@ -74,8 +80,8 @@ impl Scheduler {
     pub fn new() -> Self {
         let state = SchedulerState {
             initialized: false,
-            active_thread: Some(Thread::new(idle_thread)),
-            ready_queue: LinkedQueue::new(),
+            active_thread: Some(Thread::new_with_priority(idle_thread, 0)),
+            ready_queues: core::array::from_fn(|_| LinkedQueue::new()),
             sleeping_threads: Vec::new(),
             joining_threads: Vec::new(),
             terminated_threads: LinkedQueue::new(),
@@ -109,7 +115,11 @@ impl Scheduler {
         let mut state = self.state.lock();
 
         state.known_tids.insert(thread.id());
-        state.ready_queue.enqueue(thread);
+        Self::enqueue(&mut state, thread);
+    }
+
+    fn enqueue(state: &mut SchedulerState, thread: Box<Thread>) {
+        state.ready_queues[thread.priority() as usize].enqueue(thread);
     }
 
     /// Terminate the current (calling) thread and switch to the next one.
@@ -154,25 +164,34 @@ impl Scheduler {
     }
 
     fn switch_to_next(state: &mut SchedulerState, action: CurrentThreadAction) -> bool {
-        let Some(mut next) = state.ready_queue.dequeue() else {
-           return false;
-        };
         let mut current = state.active_thread.take().unwrap();
-
-        let next_ptr = ptr::from_mut(next.as_mut());
+        let current_id = current.id();
         let current_ptr = ptr::from_mut(current.as_mut());
 
-        state.active_thread = Some(next);
-
         match action {
-            CurrentThreadAction::Ready => state.ready_queue.enqueue(current),
+            CurrentThreadAction::Ready => Self::enqueue(state, current),
             CurrentThreadAction::SleepUntil(wake_time) => state.sleeping_threads.push((wake_time, current)),
             CurrentThreadAction::Join(target_tid) => state.joining_threads.push((target_tid, current)),
             CurrentThreadAction::Terminate => {
-                Self::wake_joined_threads(state, current.id());
-                state.terminated_tids.insert(current.id());
+                Self::wake_joined_threads(state, current_id);
+                state.terminated_tids.insert(current_id);
                 state.terminated_threads.enqueue(current);
             }
+        }
+
+        let mut next = state
+              .ready_queues
+              .iter_mut()
+              .rev()
+              .find_map(|queue| queue.dequeue())
+              .expect("Scheduler has no ready thread");
+        let next_id = next.id();
+        let next_ptr = ptr::from_mut(next.as_mut());
+
+        state.active_thread = Some(next);
+
+        if current_id == next_id {
+            return false;
         }
 
         unsafe {
@@ -186,10 +205,12 @@ impl Scheduler {
     pub fn kill(&self, to_kill_id: usize) {
         let mut state = self.state.lock();
 
-        if state.ready_queue.remove(|t| t.id() == to_kill_id) {
-            state.terminated_tids.insert(to_kill_id);
-            Self::wake_joined_threads(&mut state, to_kill_id);
-            return;
+        for prio_queue in &mut state.ready_queues {
+            if prio_queue.remove(|t| t.id() == to_kill_id) {
+                state.terminated_tids.insert(to_kill_id);
+                Self::wake_joined_threads(&mut state, to_kill_id);
+                return;
+            }
         }
 
         if let Some(current) = state.active_thread.as_ref()
@@ -219,7 +240,7 @@ impl Scheduler {
             .collect();
 
         for thread in extracted {
-            state.ready_queue.enqueue(thread);
+            Self::enqueue(&mut state, thread);
         }
     }
 
@@ -232,7 +253,7 @@ impl Scheduler {
             .collect();
 
         for thread in extracted {
-            state.ready_queue.enqueue(thread);
+            Self::enqueue(state, thread);
         }
     }
 
@@ -248,6 +269,11 @@ impl Display for Scheduler {
         let state = self.state.lock();
         let active = state.active_thread.as_ref().unwrap();
 
-        write!(f, "active: {}, ready: {}", active, state.ready_queue)
+        write!(f, "active: {}", active)?;
+        for (priority, queue) in state.ready_queues.iter().enumerate().rev() {
+            write!(f, ", priority {}: {}", priority, queue)?;
+        }
+
+        Ok(())
     }
 }

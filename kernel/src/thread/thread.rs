@@ -14,11 +14,11 @@ use core::fmt::Display;
 use core::sync::atomic::AtomicUsize;
 use crate::consts::STACK_SIZE;
 use crate::device::cpu;
-use crate::thread::scheduler::scheduler;
+use crate::thread::scheduler::{DEFAULT_PRIORITY, PRIORITY_LEVELS, scheduler};
 
 static THREAD_ID_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
-pub fn next_id() -> usize {
+fn next_id() -> usize {
     THREAD_ID_COUNTER.fetch_add(1, core::sync::atomic::Ordering::SeqCst)
 }
 
@@ -109,12 +109,27 @@ pub struct Thread {
     id: usize,
     stack: Vec<u64>,  // Memory for the stack
     stack_ptr: usize, // Pointer on the stack to the saved context
+    priority: u8,
     entry: fn(),
 }
 
 impl Thread {
     /// Create a new thread with the given entry function.
     pub fn new(entry: fn()) -> Box<Thread> {
+        Self::new_with_priority(entry, DEFAULT_PRIORITY)
+    }
+
+    /// Create a new thread with the given entry function and priority.
+    /// Valid priorities range from 0 (lowest) to 10 (highest).
+    pub fn new_with_priority(entry: fn(), priority: u8) -> Box<Thread> {
+        if priority >= PRIORITY_LEVELS {
+            panic!(
+                "Thread priority {} is out of range; expected a value between 0 and {}",
+                priority,
+                PRIORITY_LEVELS - 1
+            );
+        }
+
         // Allocate memory for the stack and initialize it to zero
         let mut stack = Vec::<u64>::with_capacity(STACK_SIZE / 8);
         for _ in 0..stack.capacity() {
@@ -126,7 +141,7 @@ impl Thread {
 
         // Create a new thread object
         let mut thread = Box::new(
-            Thread { id: next_id(), stack, stack_ptr, entry }
+            Thread { id: next_id(), priority, stack, stack_ptr, entry }
         );
 
         // Prepare the stack for the thread so it can be started via `thread_start()`
@@ -150,6 +165,11 @@ impl Thread {
     /// Get the ID of the thread.
     pub fn id(&self) -> usize {
         self.id
+    }
+
+    /// Get the scheduling priority of the thread.
+    pub fn priority(&self) -> u8 {
+        self.priority
     }
 
     /// Prepare the stack of a newly created thread in a way that it can be used
