@@ -8,6 +8,7 @@
  */
 
 use alloc::boxed::Box;
+use alloc::collections::BTreeSet;
 use alloc::vec::Vec;
 use core::fmt::Display;
 use core::{fmt, ptr};
@@ -48,7 +49,10 @@ struct SchedulerState {
     active_thread: Option<Box<Thread>>,
     ready_queue: LinkedQueue<Box<Thread>>,
     sleeping_threads: Vec<(usize, Box<Thread>)>,
+    joining_threads: Vec<(usize, Box<Thread>)>,
     terminated_threads: LinkedQueue<Box<Thread>>,
+    known_tids: BTreeSet<usize>,
+    terminated_tids: BTreeSet<usize>,
 }
 
 /// Represents the scheduler.
@@ -60,6 +64,7 @@ pub struct Scheduler {
 enum CurrentThreadAction {
     Ready,
     SleepUntil(usize),
+    Join(usize),
     Terminate,
 }
 
@@ -72,7 +77,10 @@ impl Scheduler {
             active_thread: Some(Thread::new(idle_thread)),
             ready_queue: LinkedQueue::new(),
             sleeping_threads: Vec::new(),
+            joining_threads: Vec::new(),
             terminated_threads: LinkedQueue::new(),
+            known_tids: BTreeSet::new(),
+            terminated_tids: BTreeSet::new(),
         };
 
         Scheduler { state: Spinlock::new(state) }
@@ -100,6 +108,7 @@ impl Scheduler {
     pub fn ready(&self, thread: Box<Thread>) {
         let mut state = self.state.lock();
 
+        state.known_tids.insert(thread.id());
         state.ready_queue.enqueue(thread);
     }
 
@@ -126,6 +135,24 @@ impl Scheduler {
         }
     }
 
+    /// Suspend the active thread until the thread with the given ID terminates.
+    pub fn join(&self, target_tid: usize) {
+        if let Some(mut state) = self.try_lock_active_state() {
+            let current_tid = state.active_thread.as_ref().unwrap().id();
+            if current_tid == target_tid {
+                panic!("Thread {} cannot join itself", current_tid);
+            }
+            if state.terminated_tids.contains(&target_tid) {
+                return;
+            }
+            if !state.known_tids.contains(&target_tid) {
+                panic!("Cannot join unknown thread with ID {}", target_tid);
+            }
+
+            Self::switch_to_next(&mut state, CurrentThreadAction::Join(target_tid));
+        }
+    }
+
     fn switch_to_next(state: &mut SchedulerState, action: CurrentThreadAction) -> bool {
         let Some(mut next) = state.ready_queue.dequeue() else {
            return false;
@@ -140,7 +167,12 @@ impl Scheduler {
         match action {
             CurrentThreadAction::Ready => state.ready_queue.enqueue(current),
             CurrentThreadAction::SleepUntil(wake_time) => state.sleeping_threads.push((wake_time, current)),
-            CurrentThreadAction::Terminate => state.terminated_threads.enqueue(current),
+            CurrentThreadAction::Join(target_tid) => state.joining_threads.push((target_tid, current)),
+            CurrentThreadAction::Terminate => {
+                Self::wake_joined_threads(state, current.id());
+                state.terminated_tids.insert(current.id());
+                state.terminated_threads.enqueue(current);
+            }
         }
 
         unsafe {
@@ -155,6 +187,8 @@ impl Scheduler {
         let mut state = self.state.lock();
 
         if state.ready_queue.remove(|t| t.id() == to_kill_id) {
+            state.terminated_tids.insert(to_kill_id);
+            Self::wake_joined_threads(&mut state, to_kill_id);
             return;
         }
 
@@ -181,6 +215,19 @@ impl Scheduler {
         let extracted: Vec<_> = state
             .sleeping_threads
             .extract_if(.., |(wake_time, _)| *wake_time <= time)
+            .map(|(_, thread)| thread)
+            .collect();
+
+        for thread in extracted {
+            state.ready_queue.enqueue(thread);
+        }
+    }
+
+    /// Move all threads waiting for the terminated thread back into the ready queue.
+    fn wake_joined_threads(state: &mut SchedulerState, terminated_tid: usize) {
+        let extracted: Vec<_> = state
+            .joining_threads
+            .extract_if(.., |(target_tid, _)| *target_tid == terminated_tid)
             .map(|(_, thread)| thread)
             .collect();
 
