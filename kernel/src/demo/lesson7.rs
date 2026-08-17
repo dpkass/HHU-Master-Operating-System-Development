@@ -1,5 +1,6 @@
 /*
- * Contains demos for the PCI bus scan and reading the MAC address of a RTL8139 Ethernet card.
+ * Contains scheduler demos for sleeping, joining, priorities, and aging,
+ * as well as PCI bus and RTL8139 network-card demos.
  *
  * Author: Fabian Ruhland, Heinrich Heine University Duesseldorf, 2026-04-02
  * License: GPLv3
@@ -223,12 +224,14 @@ fn high_priority_thread() {
     priority_thread(3);
 }
 
+/// Run a CPU-bound worker that updates its counter without yielding or rendering.
 fn priority_thread(index: usize) {
     loop {
         PRIORITY_COUNTERS[index].fetch_add(1, Ordering::Relaxed);
     }
 }
 
+/// Periodically display snapshots of the continuously running priority-demo workers.
 fn priority_display_thread() {
     let thread_ids = PRIORITY_THREAD_IDS
         .get()

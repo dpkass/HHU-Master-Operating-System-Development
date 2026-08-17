@@ -193,7 +193,9 @@ impl TarFs {
         Ok(())
     }
 
-    /// Read the complete contents of the file at the given path.
+    /// Open the file at the given path, read its complete contents, and close it again.
+    /// Empty files produce an empty vector without attempting a read past the end of the file.
+    /// Return the filesystem error from opening, sizing, reading, or closing the file.
     pub fn read_all(&self, path: &str) -> Result<Vec<u8>, FsError> {
         let handle = self.open(path)?;
         let size = self.size(handle)?;

@@ -85,7 +85,8 @@ struct TimerISR {
 
 impl ISR for TimerISR {
     /// Handle the timer interrupt.
-    /// This function updates the system time and triggers a context switch every 10 ms.
+    /// This function updates system time, wakes due sleeping threads,
+    /// and triggers a preemptive context switch every 10 ms.
     fn trigger(&self) {
         SYSTEM_TIME.fetch_add(self.interval_ms, Ordering::Relaxed);
 

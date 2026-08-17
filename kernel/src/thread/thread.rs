@@ -101,8 +101,7 @@ unsafe extern "C" fn thread_switch(current_stack_ptr: *mut usize, next_stack: us
     )
 }
 
-/// Represents a thread in the system.
-/// It contains the stack and the entry function.
+/// Represents a thread with its stack, entry function, and base scheduling priority.
 /// Threads must be registered in the scheduler and are run automatically once the scheduler is started.
 #[repr(C)]
 pub struct Thread {
@@ -114,7 +113,7 @@ pub struct Thread {
 }
 
 impl Thread {
-    /// Create a new thread with the given entry function.
+    /// Create a new thread with the given entry function and the default priority.
     pub fn new(entry: fn()) -> Box<Thread> {
         Self::new_with_priority(entry, DEFAULT_PRIORITY)
     }
@@ -167,7 +166,7 @@ impl Thread {
         self.id
     }
 
-    /// Get the scheduling priority of the thread.
+    /// Get the base scheduling priority of the thread.
     pub fn priority(&self) -> u8 {
         self.priority
     }

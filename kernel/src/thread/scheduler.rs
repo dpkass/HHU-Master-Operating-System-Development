@@ -1,6 +1,6 @@
 /*
- * A basic round-robin scheduler for cooperative threads.
- * Priorities are not supported.
+ * A preemptive fixed-priority scheduler with round-robin scheduling within each priority level.
+ * It supports sleeping, joining, termination cleanup, and priority aging.
  *
  * Author: Michael Schoettner, Heinrich Heine University Duesseldorf, 2023-05-15
  *         Fabian Ruhland, Heinrich Heine University Duesseldorf, 2026-01-15
@@ -39,9 +39,9 @@ pub fn scheduler() -> &'static Scheduler {
 
 /// Unlock the scheduler state.
 /// This function is called from assembly code.
-/// Usually, the mutex would be unlocked automatically when going out of scope.
+/// Usually, the spinlock would be unlocked automatically when going out of scope.
 /// However, since we switch to a different thread in `yield_cpu()` and `exit()`,
-/// the scope is not left and the mutex remains locked.
+/// the scope is not left and the spinlock remains locked.
 /// As a workaround, we provide this function to unlock the scheduler manually.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn unlock_scheduler() {
@@ -50,9 +50,9 @@ pub unsafe extern "C" fn unlock_scheduler() {
     }
 }
 
-/// The state of the scheduler.
-/// It contains the active thread and the ready queue with all other threads.
-/// The state is contained in its own struct so that it can be locked via a mutex.
+/// Mutable scheduler state containing active, ready, blocked, and terminated threads.
+/// Ready threads are grouped by effective priority, while each thread retains its base priority.
+/// The state is contained in its own struct so that it can be protected by a spinlock.
 struct SchedulerState {
     initialized: bool,
     last_aging_time: usize,
@@ -65,8 +65,8 @@ struct SchedulerState {
     terminated_tids: BTreeSet<usize>,
 }
 
-/// Represents the scheduler.
-/// It is round-robin-based and uses a queue to manage the threads.
+/// A fixed-priority scheduler with round-robin scheduling within each priority level.
+/// Periodic aging prevents ready threads from starving indefinitely.
 pub struct Scheduler {
     state: Spinlock<SchedulerState>,
 }
@@ -79,7 +79,7 @@ enum CurrentThreadAction {
 }
 
 impl Scheduler {
-    /// Create a new scheduler instance with an empty ready queue
+    /// Create a new scheduler instance with empty priority queues
     /// and an idle thread as the active thread.
     pub fn new() -> Self {
         let state = SchedulerState {
@@ -115,7 +115,7 @@ impl Scheduler {
         state.active_thread.as_mut().unwrap().start();
     }
 
-    /// Register a new thread in the ready queue.
+    /// Register a new thread in the ready queue matching its base priority.
     pub fn ready(&self, thread: Box<Thread>) {
         let mut state = self.state.lock();
 
@@ -136,7 +136,8 @@ impl Scheduler {
         );
     }
 
-    /// Yield the CPU and switch to the next thread in the ready queue.
+    /// Yield the CPU to the highest-priority ready thread.
+    /// Threads at the same priority are selected in round-robin order.
     pub fn yield_cpu(&self) {
         if let Some(mut state) = self.try_lock_active_state() {
             Self::switch_to_next(&mut state, CurrentThreadAction::Ready);
@@ -151,6 +152,8 @@ impl Scheduler {
     }
 
     /// Suspend the active thread until the thread with the given ID terminates.
+    /// Return immediately if the target already terminated.
+    /// Panic if the target is unknown or is the active thread itself.
     pub fn join(&self, target_tid: usize) {
         if let Some(mut state) = self.try_lock_active_state() {
             let current_tid = state.active_thread.as_ref().unwrap().id();
@@ -208,7 +211,8 @@ impl Scheduler {
         true
     }
 
-    /// Kill the thread with the given ID by removing it from the ready queue.
+    /// Kill a ready thread with the given ID, or terminate it if it is currently active.
+    /// Threads waiting to join the killed thread are made ready again.
     pub fn kill(&self, to_kill_id: usize) {
         let mut state = self.state.lock();
 
