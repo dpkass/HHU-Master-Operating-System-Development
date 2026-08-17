@@ -6,8 +6,8 @@ It builds upon the [HeineOS starter framework](https://github.com/hhu-bsinfo/Hei
 and incrementally develops a small x86-64 operating system in Rust and assembly.
 
 The final system includes low-level device access, interrupt handling, dynamic
-memory allocation, preemptive multithreading, a read-only filesystem, bitmap
-rendering, and a port of the Peanut-GB emulator.
+memory allocation, cooperative and preemptive multithreading, a read-only
+filesystem, bitmap rendering, and a port of the Peanut-GB emulator.
 
 ## Highlights
 
@@ -100,10 +100,10 @@ builds reuse the local files.
 ## Use of AI assistance
 
 AI was used as an interactive learning and review tool, particularly for
-Rust-specific questions, borrow-checker problems, debugging, documentation,
-error messages, and selected refactorings and demo structures. The resulting
-operating-system components were integrated, tested, and iteratively refined by
-me.
+Rust-specific questions (mainly borrow-checker problems), debugging, improving
+documentation and error messages, and implementing selected scheduler demos.
+The resulting operating-system components were integrated, tested, and
+iteratively refined by me.
 
 ## Acknowledgements and license
 
