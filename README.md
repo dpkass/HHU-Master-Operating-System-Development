@@ -7,7 +7,7 @@ and incrementally develops a small x86-64 operating system in Rust and assembly.
 
 The final system includes low-level device access, interrupt handling, dynamic
 memory allocation, cooperative and preemptive multithreading, a read-only
-filesystem, bitmap rendering, and a port of the Peanut-GB emulator.
+filesystem, bitmap rendering, and a port of Peanut-GB, a Game Boy emulator.
 
 ## Highlights
 
