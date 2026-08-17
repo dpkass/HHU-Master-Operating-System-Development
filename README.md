@@ -30,20 +30,20 @@ assignment README.
 
 | Lesson | Topics | Branch |
 | --- | --- | --- |
-| 1 | Serial output, logging, spinlocks, framebuffer terminal, keyboard input | [`dpkass/lesson-1`](https://github.com/dpkass/HeineOS/tree/dpkass/lesson-1) |
-| 2 | Bump and linked-list allocators, PC speaker | [`dpkass/lesson-2`](https://github.com/dpkass/HeineOS/tree/dpkass/lesson-2) |
-| 3 | IDT, PIC, interrupt dispatching, interrupt-driven keyboard input | [`dpkass/lesson-3`](https://github.com/dpkass/HeineOS/tree/dpkass/lesson-3) |
-| 4 | Coroutines, queues, threads, cooperative scheduling | [`dpkass/lesson-4`](https://github.com/dpkass/HeineOS/tree/dpkass/lesson-4) |
-| 5 | PIT, system time, preemptive scheduling, thread cleanup | [`dpkass/lesson-5`](https://github.com/dpkass/HeineOS/tree/dpkass/lesson-5) |
-| 6 | TAR filesystem, bitmap rendering, Peanut-GB emulator | [`dpkass/lesson-6`](https://github.com/dpkass/HeineOS/tree/dpkass/lesson-6) |
-| 7 | Scheduler extensions: sleep, join, priorities, and priority aging | [`dpkass/lesson-7`](https://github.com/dpkass/HeineOS/tree/dpkass/lesson-7) |
+| 1 | Serial output, logging, spinlocks, framebuffer terminal, keyboard input | [`dpkass/lesson-1`](https://github.com/dpkass/HHU-Master-Operating-System-Development/tree/dpkass/lesson-1) |
+| 2 | Bump and linked-list allocators, PC speaker | [`dpkass/lesson-2`](https://github.com/dpkass/HHU-Master-Operating-System-Development/tree/dpkass/lesson-2) |
+| 3 | IDT, PIC, interrupt dispatching, interrupt-driven keyboard input | [`dpkass/lesson-3`](https://github.com/dpkass/HHU-Master-Operating-System-Development/tree/dpkass/lesson-3) |
+| 4 | Coroutines, queues, threads, cooperative scheduling | [`dpkass/lesson-4`](https://github.com/dpkass/HHU-Master-Operating-System-Development/tree/dpkass/lesson-4) |
+| 5 | PIT, system time, preemptive scheduling, thread cleanup | [`dpkass/lesson-5`](https://github.com/dpkass/HHU-Master-Operating-System-Development/tree/dpkass/lesson-5) |
+| 6 | TAR filesystem, bitmap rendering, Peanut-GB emulator | [`dpkass/lesson-6`](https://github.com/dpkass/HHU-Master-Operating-System-Development/tree/dpkass/lesson-6) |
+| 7 | Scheduler extensions: sleep, join, priorities, and priority aging | [`dpkass/lesson-7`](https://github.com/dpkass/HHU-Master-Operating-System-Development/tree/dpkass/lesson-7) |
 
 Additional work is preserved in dedicated bonus branches:
 
-- [`dpkass/lesson-3-bonus`](https://github.com/dpkass/HeineOS/tree/dpkass/lesson-3-bonus): configurable log level and terminal logging through boot options
-- [`dpkass/lesson-4-bonus`](https://github.com/dpkass/HeineOS/tree/dpkass/lesson-4-bonus): optional Unicode font rendering
-- [`dpkass/lesson-5-bonus`](https://github.com/dpkass/HeineOS/tree/dpkass/lesson-5-bonus): scheduler performance experiments and production QEMU configuration
-- [`dpkass/lesson-6-bonus`](https://github.com/dpkass/HeineOS/tree/dpkass/lesson-6-bonus): Game Boy save-game persistence through an emulated serial port
+- [`dpkass/lesson-3-bonus`](https://github.com/dpkass/HHU-Master-Operating-System-Development/tree/dpkass/lesson-3-bonus): configurable log level and terminal logging through boot options
+- [`dpkass/lesson-4-bonus`](https://github.com/dpkass/HHU-Master-Operating-System-Development/tree/dpkass/lesson-4-bonus): optional Unicode font rendering
+- [`dpkass/lesson-5-bonus`](https://github.com/dpkass/HHU-Master-Operating-System-Development/tree/dpkass/lesson-5-bonus): scheduler performance experiments and production QEMU configuration
+- [`dpkass/lesson-6-bonus`](https://github.com/dpkass/HHU-Master-Operating-System-Development/tree/dpkass/lesson-6-bonus): Game Boy save-game persistence through an emulated serial port
 
 ## Scheduler project
 
