@@ -22,6 +22,7 @@ const JOIN_WORK_STEPS: usize = 5;
 const JOIN_WORK_INTERVAL_MS: usize = 500;
 const JOIN_WAITER_INTERVAL_MS: usize = 250;
 const PRIORITY_DISPLAY_INTERVAL_MS: usize = 100;
+const PRIORITY_COUNTER_SCALE: usize = 10_000;
 const LOW_PRIORITY: u8 = 1;
 const MEDIUM_PRIORITY: u8 = 5;
 const HIGH_PRIORITY: u8 = 10;
@@ -178,7 +179,7 @@ pub fn priority_demo() {
     println!("Scheduler Priority Demo:");
     println!("Higher priorities run first; equal priorities alternate.");
     println!("Aging lets every waiting thread make progress.");
-    println!("Counters are periodic snapshots of continuously running workers.");
+    println!("Counters are periodic snapshots; each unit represents 10,000 iterations.");
     println!("Reboot the system to return to the menu.\n");
 
     let low = Thread::new_with_priority(low_priority_thread, LOW_PRIORITY);
@@ -247,7 +248,7 @@ fn priority_display_thread() {
                 PRIORITY_THREAD_PRIORITIES[index],
                 PRIORITY_THREAD_ROWS[index],
                 "Running",
-                PRIORITY_COUNTERS[index].load(Ordering::Relaxed),
+                PRIORITY_COUNTERS[index].load(Ordering::Relaxed) / PRIORITY_COUNTER_SCALE,
             );
         }
 
