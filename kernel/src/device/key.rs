@@ -95,7 +95,7 @@ pub enum Scancode {
     F10 = 0x44,
     F11 = 0x57,
     F12 = 0x58,
-    Meta = 0x5b
+    Meta = 0x5b,
 }
 
 impl TryFrom<u8> for Scancode {
@@ -185,13 +185,18 @@ pub struct KeyEvent {
     /// Combination of `KeyModifier` flags
     modifiers: KeyModifiers, // Modifier
     /// Whether the key is pressed (true) or released (false)
-    pressed: bool
+    pressed: bool,
 }
 
 impl KeyEvent {
     /// Create a new key event with the given ASCII code, scancode and modifiers.
     pub const fn new() -> KeyEvent {
-        KeyEvent { ascii : None, scancode: None, modifiers: KeyModifiers::empty(), pressed: false }
+        KeyEvent {
+            ascii: None,
+            scancode: None,
+            modifiers: KeyModifiers::empty(),
+            pressed: false,
+        }
     }
 
     /// Set the ascii code to the given value.
@@ -206,7 +211,7 @@ impl KeyEvent {
     pub fn set_scancode(&mut self, scancode: u8) {
         self.scancode = match Scancode::try_from(scancode) {
             Ok(code) => Some(code),
-            Err(_) => None
+            Err(_) => None,
         };
     }
 

@@ -6,21 +6,21 @@
  * License: GPLv3
  */
 
-use core::fmt::Write;
-use log::{Metadata, Record};
 use crate::device::{pit::system_time, serial::COM1};
+use core::fmt::Write;
 use core::sync::atomic::{AtomicBool, Ordering};
+use log::{Metadata, Record};
 
 /// A simple logger implementing the `log::Log` trait, writing to the serial port (COM1).
 pub struct Logger {
-    log_to_terminal: AtomicBool
+    log_to_terminal: AtomicBool,
 }
 
 impl Logger {
     /// Create a new logger.
     pub const fn new() -> Logger {
         Logger {
-            log_to_terminal: AtomicBool::new(false)
+            log_to_terminal: AtomicBool::new(false),
         }
     }
 
@@ -40,13 +40,18 @@ impl log::Log for Logger {
     fn log(&self, record: &Record) {
         let time_ms = system_time();
         // TODO: Write the log message to the serial port.
-        let msg = format_args!("[{}.{:03}][{}][{}@{}] {}\n",
+        let msg = format_args!(
+            "[{}.{:03}][{}][{}@{}] {}\n",
             time_ms / 1000,
             time_ms % 1000,
             level_abbreviation(record.level()),
-            record.file().and_then(|s| s.rsplit("/").next()).unwrap_or("unknown"),
+            record
+                .file()
+                .and_then(|s| s.rsplit("/").next())
+                .unwrap_or("unknown"),
             record.line().unwrap_or(0),
-            record.args());
+            record.args()
+        );
 
         COM1.lock().write_fmt(msg).unwrap();
         if self.log_to_terminal.load(Ordering::Relaxed) {

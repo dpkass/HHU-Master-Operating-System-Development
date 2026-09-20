@@ -6,12 +6,12 @@
  * License: GPLv3
  */
 
-use core::fmt;
-use core::fmt::Write;
 use crate::device::framebuffer;
 use crate::device::framebuffer::Framebuffer;
 use crate::library::once::Once;
 use crate::library::spinlock::Spinlock;
+use core::fmt;
+use core::fmt::Write;
 
 /// Global terminal instance protected by a spinlock.
 /// This instance is initialized once during kernel startup.
@@ -60,7 +60,7 @@ pub struct Terminal {
     /// The framebuffer used for rendering text.
     /// Protected by a spinlock to allow safe concurrent access.
     /// This allows safe access to the framebuffer from multiple threads via the `framebuffer()` method.
-    framebuffer: Spinlock<Framebuffer>
+    framebuffer: Spinlock<Framebuffer>,
 }
 
 impl Terminal {
@@ -76,7 +76,7 @@ impl Terminal {
             cols,
             rows,
             pos: (0, 0),
-            framebuffer: Spinlock::new(framebuffer)
+            framebuffer: Spinlock::new(framebuffer),
         }
     }
 
@@ -111,7 +111,9 @@ impl Terminal {
         if self.pos.1 + 1 < self.rows {
             self.pos.1 += 1;
         } else {
-            self.framebuffer().lock().scroll_up(framebuffer::CHAR_HEIGHT);
+            self.framebuffer()
+                .lock()
+                .scroll_up(framebuffer::CHAR_HEIGHT);
         }
     }
 
@@ -138,11 +140,13 @@ impl Terminal {
         }
 
         let (x, y) = self.pos;
-        self.framebuffer().lock().draw_char(c,
+        self.framebuffer().lock().draw_char(
+            c,
             x * framebuffer::CHAR_WIDTH,
             y * framebuffer::CHAR_HEIGHT,
             fg_color,
-            bg_color);
+            bg_color,
+        );
         self.advance_pos();
     }
 
@@ -219,5 +223,7 @@ macro_rules! println_terminal {
 
 /// Helper function for the print macros.
 pub fn print(terminal: &mut Terminal, args: fmt::Arguments) {
-    terminal.write_fmt(args).expect("Failed to write to terminal");
+    terminal
+        .write_fmt(args)
+        .expect("Failed to write to terminal");
 }

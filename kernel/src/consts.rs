@@ -1,6 +1,6 @@
+use crate::allocator::global::align_up;
 use core::ffi::c_void;
 use core::ptr;
-use crate::allocator::global::align_up;
 
 unsafe extern "C" {
     /// A symbol defined in the linker script, marking the start of the kernel data segment.

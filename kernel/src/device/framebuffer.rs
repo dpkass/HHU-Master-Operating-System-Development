@@ -62,8 +62,18 @@ impl Framebuffer {
     /// This function is unsafe because the caller must ensure that the provided
     /// buffer pointer is valid and points to a memory region large enough to hold
     /// the framebuffer data.
-    pub const unsafe fn new(width: usize, height: usize, pitch: usize, address: u64) -> Framebuffer {
-        Framebuffer { width, height, pitch, address }
+    pub const unsafe fn new(
+        width: usize,
+        height: usize,
+        pitch: usize,
+        address: u64,
+    ) -> Framebuffer {
+        Framebuffer {
+            width,
+            height,
+            pitch,
+            address,
+        }
     }
 
     /// Create a Framebuffer from multiboot framebuffer information.
@@ -82,7 +92,7 @@ impl Framebuffer {
                         address: info.address,
                     })
                 }
-            },
+            }
             _ => None,
         }
     }
@@ -100,7 +110,9 @@ impl Framebuffer {
     /// Clear the framebuffer by filling it with black pixels.
     pub fn clear(&mut self) {
         let buffer = self.address as *mut u8;
-        unsafe { buffer.write_bytes(0, self.pitch * self.height); }
+        unsafe {
+            buffer.write_bytes(0, self.pitch * self.height);
+        }
     }
 
     /// Draw a pixel at the specified (x, y) coordinates with the given color.
@@ -108,7 +120,9 @@ impl Framebuffer {
     /// and omits drawing if the coordinates are out of bounds.
     pub fn draw_pixel(&mut self, x: usize, y: usize, color: u32) {
         if x < self.width && y < self.height {
-            unsafe { self.draw_pixel_unchecked(x, y, color); }
+            unsafe {
+                self.draw_pixel_unchecked(x, y, color);
+            }
         }
     }
 
@@ -120,7 +134,9 @@ impl Framebuffer {
         let offset = y * self.pitch + x * 4;
 
         let buffer = self.address as *mut u8;
-        unsafe { buffer.add(offset).cast::<u32>().write_volatile(color); }
+        unsafe {
+            buffer.add(offset).cast::<u32>().write_volatile(color);
+        }
     }
 
     /// Get the pixel data for a character from the font data.
@@ -137,7 +153,7 @@ impl Framebuffer {
     /// If the character does not fit fully within the framebuffer, it is not drawn.
     #[cfg(not(feature = "unifont"))]
     pub fn draw_char(&mut self, c: char, x: usize, y: usize, fg_color: u32, bg_color: u32) {
-        let char_width  = CHAR_WIDTH;
+        let char_width = CHAR_WIDTH;
         let char_height = CHAR_HEIGHT;
         if x + char_width > self.width || y + char_height > self.height {
             return;
@@ -155,10 +171,14 @@ impl Framebuffer {
                 for bit in (0..8).rev() {
                     if ((1 << bit) & char_pixels[pixel_index]) == 0 {
                         // Safe because we already checked bounds above
-                        unsafe { self.draw_pixel_unchecked(x, y, bg_color); }
+                        unsafe {
+                            self.draw_pixel_unchecked(x, y, bg_color);
+                        }
                     } else {
                         // Safe because we already checked bounds above
-                        unsafe { self.draw_pixel_unchecked(x, y, fg_color); }
+                        unsafe {
+                            self.draw_pixel_unchecked(x, y, fg_color);
+                        }
                     }
 
                     x += 1;
@@ -176,7 +196,9 @@ impl Framebuffer {
         let Some(glyph) = unifont::get_glyph(c) else {
             return;
         };
-        if glyph.is_fullwidth() { return; }
+        if glyph.is_fullwidth() {
+            return;
+        }
 
         if x + CHAR_WIDTH > self.width || y + CHAR_HEIGHT > self.height {
             return;
@@ -186,10 +208,14 @@ impl Framebuffer {
             for x_char in 0..CHAR_WIDTH {
                 if glyph.get_pixel(x_char, y_char) {
                     // Safe because we already checked bounds above
-                    unsafe { self.draw_pixel_unchecked(x + x_char, y + y_char, fg_color); }
+                    unsafe {
+                        self.draw_pixel_unchecked(x + x_char, y + y_char, fg_color);
+                    }
                 } else {
                     // Safe because we already checked bounds above
-                    unsafe { self.draw_pixel_unchecked(x + x_char, y + y_char, bg_color); }
+                    unsafe {
+                        self.draw_pixel_unchecked(x + x_char, y + y_char, bg_color);
+                    }
                 }
             }
         }
@@ -227,13 +253,13 @@ impl Framebuffer {
 
         for row_index in 0..target_height {
             let source_start = row_index * bmp_width;
-            let src = unsafe {
-                bitmap.pixel_data().as_ptr().add(source_start)
-            };
+            let src = unsafe { bitmap.pixel_data().as_ptr().add(source_start) };
 
             let target_start = (y + row_index) * self.pitch + x * 4;
             let dst = (self.address as usize + target_start) as *mut u32;
-            unsafe { ptr::copy_nonoverlapping(src, dst, target_width); }
+            unsafe {
+                ptr::copy_nonoverlapping(src, dst, target_width);
+            }
         }
     }
 

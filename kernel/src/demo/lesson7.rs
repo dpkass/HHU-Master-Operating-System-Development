@@ -137,7 +137,9 @@ fn join_waiter_two() {
 fn join_waiter(row: usize) {
     let scheduler = scheduler();
     let tid = scheduler.get_active_tid();
-    let target_tid = *JOIN_TARGET_TID.get().expect("Join target TID is not initialized");
+    let target_tid = *JOIN_TARGET_TID
+        .get()
+        .expect("Join target TID is not initialized");
 
     let mut terminal_guard = terminal().lock();
     terminal_guard.set_pos(5, row);
@@ -182,12 +184,8 @@ pub fn priority_demo() {
     let medium_one = Thread::new_with_priority(medium_priority_thread_one, MEDIUM_PRIORITY);
     let medium_two = Thread::new_with_priority(medium_priority_thread_two, MEDIUM_PRIORITY);
     let high = Thread::new_with_priority(high_priority_thread, HIGH_PRIORITY);
-    let thread_ids = *PRIORITY_THREAD_IDS.init(|| [
-        low.id(),
-        medium_one.id(),
-        medium_two.id(),
-        high.id(),
-    ]);
+    let thread_ids =
+        *PRIORITY_THREAD_IDS.init(|| [low.id(), medium_one.id(), medium_two.id(), high.id()]);
 
     for index in 0..PRIORITY_COUNTERS.len() {
         display_priority_thread(
@@ -204,7 +202,10 @@ pub fn priority_demo() {
     scheduler.ready(medium_one);
     scheduler.ready(medium_two);
     scheduler.ready(high);
-    scheduler.ready(Thread::new_with_priority(priority_display_thread, HIGH_PRIORITY));
+    scheduler.ready(Thread::new_with_priority(
+        priority_display_thread,
+        HIGH_PRIORITY,
+    ));
     scheduler.schedule();
 }
 

@@ -104,16 +104,16 @@ impl Speaker {
     /// The played tone is dependent on counter 2 of the PIT.
     pub fn on(&mut self) {
         unsafe {
-           let status = self.ppi_port.inb();
-           self.ppi_port.outb(status | 0b11);
+            let status = self.ppi_port.inb();
+            self.ppi_port.outb(status | 0b11);
         }
     }
 
     /// Turn off the speaker.
     pub fn off(&mut self) {
         unsafe {
-           let status = self.ppi_port.inb();
-           self.ppi_port.outb(status & !0b11);
+            let status = self.ppi_port.inb();
+            self.ppi_port.outb(status & !0b11);
         }
     }
 }

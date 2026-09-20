@@ -75,7 +75,9 @@ pub fn init_interrupt_dispatcher() {
 /// Force unlock the interrupt vector map.
 /// This should only be used in exceptional cases.
 pub unsafe fn unlock_int_vectors() {
-    unsafe { INT_VECTORS.force_unlock(); }
+    unsafe {
+        INT_VECTORS.force_unlock();
+    }
 }
 
 /// The main interrupt dispatcher.

@@ -6,15 +6,15 @@
  * License: GPLv3
  */
 
-use alloc::boxed::Box;
-use alloc::vec::Vec;
-use core::{fmt, ptr};
-use core::arch::naked_asm;
-use core::fmt::Display;
-use core::sync::atomic::AtomicUsize;
 use crate::consts::STACK_SIZE;
 use crate::device::cpu;
 use crate::thread::scheduler::{DEFAULT_PRIORITY, PRIORITY_LEVELS, scheduler};
+use alloc::boxed::Box;
+use alloc::vec::Vec;
+use core::arch::naked_asm;
+use core::fmt::Display;
+use core::sync::atomic::AtomicUsize;
+use core::{fmt, ptr};
 
 static THREAD_ID_COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -45,7 +45,6 @@ unsafe extern "C" fn thread_start(stack_ptr: usize) {
         "pop r10",
         "pop r9",
         "pop r8",
-
         // kick-off
         "ret"
     )
@@ -75,7 +74,6 @@ unsafe extern "C" fn thread_switch(current_stack_ptr: *mut usize, next_stack: us
         "push rbp",
         "pushfq",
         "mov [rdi], rsp",
-
         // load next
         "mov rsp, rsi",
         "call unlock_scheduler",
@@ -95,7 +93,6 @@ unsafe extern "C" fn thread_switch(current_stack_ptr: *mut usize, next_stack: us
         "pop r10",
         "pop r9",
         "pop r8",
-
         // kick-off
         "ret"
     )
@@ -139,9 +136,13 @@ impl Thread {
         let stack_ptr = ptr::from_ref(&stack[stack.capacity() - 1]) as usize;
 
         // Create a new thread object
-        let mut thread = Box::new(
-            Thread { id: next_id(), priority, stack, stack_ptr, entry }
-        );
+        let mut thread = Box::new(Thread {
+            id: next_id(),
+            priority,
+            stack,
+            stack_ptr,
+            entry,
+        });
 
         // Prepare the stack for the thread so it can be started via `thread_start()`
         thread.prepare_stack();
@@ -152,13 +153,17 @@ impl Thread {
     /// This function is only once by the scheduler.
     /// The scheduler does further thread switching via `switch()`.
     pub fn start(&mut self) {
-        unsafe { thread_start(self.stack_ptr); }
+        unsafe {
+            thread_start(self.stack_ptr);
+        }
     }
 
     /// Switch from the `current` thread to the `next` thread.
     /// This function is called by the scheduler to switch between threads.
     pub unsafe fn switch(current: *mut Thread, next: *mut Thread) {
-        unsafe { thread_switch(&mut (*current).stack_ptr, (*next).stack_ptr); }
+        unsafe {
+            thread_switch(&mut (*current).stack_ptr, (*next).stack_ptr);
+        }
     }
 
     /// Get the ID of the thread.
@@ -176,7 +181,7 @@ impl Thread {
     /// The prepared stack is used in 'thread_start' to start the first thread.
     /// Other threads are started by 'thread_switch' with the prepared stack.
     fn prepare_stack(&mut self) {
-        let kickoff = (Thread::kickoff as *const()) as u64;
+        let kickoff = (Thread::kickoff as *const ()) as u64;
         let thread = ptr::from_mut(self) as u64;
         let length = self.stack.len();
 

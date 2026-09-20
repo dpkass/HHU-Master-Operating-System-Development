@@ -59,7 +59,7 @@ impl<T> LinkedQueue<T> {
                 self.head = old_head.next;
                 Some(old_head.data)
             }
-            None => None // The queue is empty, so return None.
+            None => None, // The queue is empty, so return None.
         }
     }
 

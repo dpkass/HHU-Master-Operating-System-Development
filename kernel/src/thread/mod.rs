@@ -1,3 +1,3 @@
-pub mod thread;
-pub mod scheduler;
 mod idle_thread;
+pub mod scheduler;
+pub mod thread;

@@ -6,8 +6,6 @@
  * License: GPLv3
  */
 
-use alloc::vec::Vec;
-use core::fmt::Display;
 use crate::coroutine::coroutine::Coroutine;
 use crate::demo::lesson2::speaker_demo;
 use crate::device::pit::{self, system_time};
@@ -15,6 +13,8 @@ use crate::device::terminal::terminal;
 use crate::library::once::Once;
 use crate::thread::scheduler::scheduler;
 use crate::thread::thread::Thread;
+use alloc::vec::Vec;
+use core::fmt::Display;
 
 /// A demo function showcasing coroutines.
 /// It starts three coroutines, each incrementing a counter and printing it to the terminal in an endless loop.
@@ -45,12 +45,7 @@ fn coroutine_loop(coroutine: &mut Coroutine) {
 
         let mut terminal = terminal().lock();
         terminal.set_pos(5, 5 + coroutine.id());
-        print_terminal!(
-            &mut terminal,
-            "Coroutine {}: {}",
-            coroutine.id(),
-            counter
-        );
+        print_terminal!(&mut terminal, "Coroutine {}: {}", coroutine.id(), counter);
         drop(terminal);
 
         coroutine.switch();
@@ -68,25 +63,30 @@ static KILLS_THREAD: Once<Vec<(usize, usize, usize, bool, usize)>> = Once::new()
 /// Each thread also kills its successor after a certain number of iterations, then the root thread finally exits itself.
 pub fn cooperative_multithreading_demo() {
     let mut threads: Vec<_> = (1..THREADS)
-          .map(|_| Thread::new(killer_thread_entry))
-          .collect();
+        .map(|_| Thread::new(killer_thread_entry))
+        .collect();
 
     threads.push(Thread::new(happy_thread_entry));
 
-    let kills: Vec<_>  = threads
+    let kills: Vec<_> = threads
         .windows(2)
         .enumerate()
-        .map(|(index, pair)| (
-            pair[0].id(),
-            pair[1].id(),
-            (THREADS - index - 1) * INTERVAL,
-            index == 0,
-            INTERVAL))
+        .map(|(index, pair)| {
+            (
+                pair[0].id(),
+                pair[1].id(),
+                (THREADS - index - 1) * INTERVAL,
+                index == 0,
+                INTERVAL,
+            )
+        })
         .collect();
 
     KILLS_THREAD.init(|| kills);
 
-    for thread in threads { scheduler().ready(thread); }
+    for thread in threads {
+        scheduler().ready(thread);
+    }
 
     println!("Cooperative Multithreading Demo:");
     println!("Five threads switch only when they explicitly yield the CPU.");
@@ -110,11 +110,11 @@ fn killer_thread_entry() {
     let mut counter = 0;
     let tid = scheduler().get_active_tid();
     let (_, to_kill_id, kill_at, exit_after_kill, exit_delay) = KILLS_THREAD
-          .get()
-          .expect("Kill mapping is not initialized")
-          .iter()
-          .find(|v| v.0 == tid)
-          .expect("Killer thread has no target");
+        .get()
+        .expect("Kill mapping is not initialized")
+        .iter()
+        .find(|v| v.0 == tid)
+        .expect("Killer thread has no target");
 
     loop {
         if counter == *kill_at {
@@ -170,7 +170,8 @@ fn preemptive_counter_entry() {
             PREEMPTIVE_COUNTER_LIMIT,
             end - start
         ),
-        tid);
+        tid,
+    );
 }
 
 // Helpers
@@ -178,10 +179,5 @@ fn preemptive_counter_entry() {
 fn print_current_counter(value: impl Display, tid: usize) {
     let mut terminal = terminal().lock();
     terminal.set_pos(5, 5 + tid);
-    print_terminal!(
-        &mut terminal,
-        "Thread {}: {}",
-        tid,
-        value
-    );
+    print_terminal!(&mut terminal, "Thread {}: {}", tid, value);
 }

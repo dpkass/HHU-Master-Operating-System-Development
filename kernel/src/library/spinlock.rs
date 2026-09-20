@@ -8,8 +8,8 @@
 
 use core::cell::UnsafeCell;
 use core::ops::{Deref, DerefMut};
-use core::sync::atomic::Ordering;
 use core::sync::atomic::AtomicBool;
+use core::sync::atomic::Ordering;
 
 use crate::thread::scheduler::scheduler;
 
@@ -33,7 +33,7 @@ impl<T> Spinlock<T> {
     pub const fn new(data: T) -> Self {
         Spinlock {
             lock: AtomicBool::new(false),
-            data: UnsafeCell::new(data)
+            data: UnsafeCell::new(data),
         }
     }
 
@@ -94,24 +94,20 @@ impl<T> Spinlock<T> {
 /// A guard that provides access to the data protected by the spinlock.
 /// It implements `Deref` and `DerefMut` to allow transparent access to the data.
 pub struct SpinlockGuard<'a, T> {
-    lock: &'a Spinlock<T>
+    lock: &'a Spinlock<T>,
 }
 
 impl<'a, T> Deref for SpinlockGuard<'a, T> {
     type Target = T;
 
     fn deref(&self) -> &Self::Target {
-        unsafe {
-            self.lock.data.get().as_ref().unwrap()
-        }
+        unsafe { self.lock.data.get().as_ref().unwrap() }
     }
 }
 
 impl<'a, T> DerefMut for SpinlockGuard<'a, T> {
     fn deref_mut(&mut self) -> &mut Self::Target {
-        unsafe {
-            self.lock.data.get().as_mut().unwrap()
-        }
+        unsafe { self.lock.data.get().as_mut().unwrap() }
     }
 }
 

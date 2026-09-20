@@ -6,17 +6,17 @@
  * License: GPLv3
  */
 
-use alloc::boxed::Box;
-use core::sync::atomic::{AtomicUsize, Ordering};
 use crate::device::cpu::IoPort;
-use crate::device::{framebuffer, terminal};
 use crate::device::pic::{Irq, PIC};
 use crate::device::terminal::framebuffer;
+use crate::device::{framebuffer, terminal};
 use crate::interrupt;
 use crate::interrupt::dispatcher::{IntVectors, InterruptVector};
 use crate::interrupt::isr::ISR;
 use crate::library::once::Once;
 use crate::thread::scheduler::scheduler;
+use alloc::boxed::Box;
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 /// Get the current system time in milliseconds.
 pub fn system_time() -> usize {
@@ -35,7 +35,7 @@ pub fn wait(ms: usize) {
 /// I/O port addresses for the PIT.
 enum PitRegister {
     Control = 0x43,
-    Data = 0x40
+    Data = 0x40,
 }
 
 /// Frequency of the timer in Hz
@@ -68,14 +68,16 @@ pub fn plugin() {
     TIMER.init(|| timer);
 
     PIC.lock().allow(Irq::Timer);
-    let isr = TimerISR { interval_ms: TIMER_INTERRUPT_INTERVAL_MS };
+    let isr = TimerISR {
+        interval_ms: TIMER_INTERRUPT_INTERVAL_MS,
+    };
     IntVectors::register(InterruptVector::Pit, Box::new(isr));
 }
 
 /// Represents the programmable interval timer.
 struct Timer {
     control_port: IoPort,
-    data_port0: IoPort
+    data_port0: IoPort,
 }
 
 /// The timer interrupt service routine.
@@ -97,7 +99,9 @@ impl ISR for TimerISR {
             let spinner_char = SPINNER_CHARS[index];
             let x = framebuffer.width - framebuffer::CHAR_WIDTH;
             framebuffer.draw_char(
-                spinner_char, x, 0,
+                spinner_char,
+                x,
+                0,
                 terminal::DEFAULT_FG_COLOR,
                 terminal::DEFAULT_BG_COLOR,
             );
@@ -105,7 +109,9 @@ impl ISR for TimerISR {
 
         if time % THREAD_INTERRUPT_INTERVAL_MS == 0 {
             scheduler().wake_due_threads();
-            unsafe { interrupt::dispatcher::unlock_int_vectors(); }
+            unsafe {
+                interrupt::dispatcher::unlock_int_vectors();
+            }
             scheduler().yield_cpu();
         }
     }
@@ -116,7 +122,7 @@ impl Timer {
     pub const fn new() -> Timer {
         Timer {
             control_port: IoPort::new(PitRegister::Control as u16),
-            data_port0: IoPort::new(PitRegister::Data as u16)
+            data_port0: IoPort::new(PitRegister::Data as u16),
         }
     }
 

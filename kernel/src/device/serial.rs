@@ -5,10 +5,10 @@
  *         Fabian Ruhland, Heinrich Heine University Duesseldorf, 2026-01-07
  */
 
-use core::fmt;
-use bitflags::bitflags;
-use crate::library::spinlock::Spinlock;
 use crate::device::cpu::IoPort;
+use crate::library::spinlock::Spinlock;
+use bitflags::bitflags;
+use core::fmt;
 
 /// Standard COM port for kernel output via the logger
 pub static COM1: Spinlock<ComPort> = Spinlock::new(ComPort::new(ComBaseAddress::Com1));
@@ -90,7 +90,9 @@ impl ComPort {
         while !self.is_ready_to_write() {
             core::hint::spin_loop();
         }
-        unsafe { self.data_port.outb(byte); }
+        unsafe {
+            self.data_port.outb(byte);
+        }
     }
 
     fn is_ready_to_write(&mut self) -> bool {

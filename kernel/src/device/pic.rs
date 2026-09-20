@@ -65,7 +65,7 @@ pub struct Pic {
     command1: IoPort,
     command2: IoPort,
     data1: IoPort,
-    data2: IoPort
+    data2: IoPort,
 }
 
 impl Pic {
@@ -75,7 +75,7 @@ impl Pic {
             command1: IoPort::new(PicRegister::Command1 as u16),
             command2: IoPort::new(PicRegister::Command2 as u16),
             data1: IoPort::new(PicRegister::Data1 as u16),
-            data2: IoPort::new(PicRegister::Data2 as u16)
+            data2: IoPort::new(PicRegister::Data2 as u16),
         }
     }
 
@@ -125,7 +125,7 @@ impl Pic {
     }
 
     /// Enable an IRQ to be forwarded to the processor by the PIC.
-    pub fn allow (&mut self, irq: Irq) {
+    pub fn allow(&mut self, irq: Irq) {
         let (port, bit_index) = self.select_port(irq);
 
         unsafe {
@@ -135,7 +135,7 @@ impl Pic {
     }
 
     /// Disable an IRQ to be forwarded to the processor by the PIC.
-    pub fn forbid (&mut self, irq: Irq) {
+    pub fn forbid(&mut self, irq: Irq) {
         let (port, bit_index) = self.select_port(irq);
 
         unsafe {
@@ -145,7 +145,7 @@ impl Pic {
     }
 
     /// Get the state (enabled/disabled) of an IRQ in the PIC.
-    pub fn status (&mut self, irq: Irq) -> bool {
+    pub fn status(&mut self, irq: Irq) -> bool {
         let (port, bit_index) = self.select_port(irq);
 
         unsafe {

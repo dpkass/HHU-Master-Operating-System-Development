@@ -6,13 +6,13 @@
  * License: GPLv3
  */
 
+use crate::consts;
+use crate::device::cpu;
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::arch::naked_asm;
 use core::ptr;
 use core::sync::atomic::{AtomicUsize, Ordering};
-use crate::consts;
-use crate::device::cpu;
 
 /// Atomic counter for coroutine ids.
 static COROUTINE_ID_COUNTER: AtomicUsize = AtomicUsize::new(0);
@@ -44,7 +44,6 @@ unsafe extern "C" fn coroutine_start(stack_ptr: usize) {
         "pop r10",
         "pop r9",
         "pop r8",
-
         // kick-off
         "ret"
     )
@@ -74,7 +73,6 @@ unsafe extern "C" fn coroutine_switch(current_stack_ptr: *mut usize, next_stack:
         "push rbp",
         "pushfq",
         "mov [rdi], rsp",
-
         // load next
         "mov rsp, rsi",
         "popfq",
@@ -93,7 +91,6 @@ unsafe extern "C" fn coroutine_switch(current_stack_ptr: *mut usize, next_stack:
         "pop r10",
         "pop r9",
         "pop r8",
-
         // kick-off
         "ret"
     )
@@ -124,9 +121,13 @@ impl Coroutine {
 
         let stack_ptr = ptr::from_ref(&stack[stack.capacity() - 1]) as usize;
 
-        let mut coroutine = Box::new(
-            Coroutine { id: next_id(), stack, stack_ptr, entry, next: ptr::null_mut() }
-        );
+        let mut coroutine = Box::new(Coroutine {
+            id: next_id(),
+            stack,
+            stack_ptr,
+            entry,
+            next: ptr::null_mut(),
+        });
 
         coroutine.prepare_stack();
         coroutine
@@ -136,12 +137,16 @@ impl Coroutine {
     /// Once started, coroutines cannot be exited.
     /// May only be called once.
     pub fn start(&mut self) {
-        unsafe { coroutine_start(self.stack_ptr); }
+        unsafe {
+            coroutine_start(self.stack_ptr);
+        }
     }
 
     /// Switch to the next coroutine.
     pub fn switch(&mut self) {
-        unsafe { coroutine_switch(&mut self.stack_ptr, (*self.next).stack_ptr); }
+        unsafe {
+            coroutine_switch(&mut self.stack_ptr, (*self.next).stack_ptr);
+        }
     }
 
     /// Get the id of the coroutine.

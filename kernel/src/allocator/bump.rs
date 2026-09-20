@@ -8,8 +8,8 @@
 
 use core::ptr::null_mut;
 
-use alloc::alloc::{GlobalAlloc, Layout};
 use crate::allocator::global::{Locked, align_up};
+use alloc::alloc::{GlobalAlloc, Layout};
 
 /// A simple bump allocator that allocates memory in a linear fashion.
 pub struct BumpAllocator {
@@ -39,9 +39,11 @@ impl BumpAllocator {
 
     /// Dump free memory for debugging purposes.
     pub fn dump_free_list(&mut self) {
-        log::debug!("Next address: {:x} | Remaining bytes: {}",
+        log::debug!(
+            "Next address: {:x} | Remaining bytes: {}",
             self.next,
-            self.heap_end - self.next);
+            self.heap_end - self.next
+        );
     }
 
     /// Allocate memory of the given size and alignment.
@@ -67,9 +69,7 @@ impl BumpAllocator {
 // Trait required by the Rust runtime for heap allocations
 unsafe impl GlobalAlloc for Locked<BumpAllocator> {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        unsafe {
-            self.lock().alloc(layout)
-        }
+        unsafe { self.lock().alloc(layout) }
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {

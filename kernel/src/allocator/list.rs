@@ -8,8 +8,8 @@
 
 use core::ptr::null_mut;
 
+use crate::allocator::global::{Locked, align_up};
 use alloc::alloc::{GlobalAlloc, Layout};
-use crate::allocator::global::{align_up, Locked};
 
 /// Header of a free block in the list allocator.
 struct ListNode {
@@ -62,7 +62,9 @@ impl LinkedListAllocator {
     pub unsafe fn init(&mut self, heap_start: usize, heap_size: usize) {
         self.heap_start = heap_start;
         self.heap_end = heap_start + heap_size;
-        unsafe { self.add_free_block(heap_start, heap_size); }
+        unsafe {
+            self.add_free_block(heap_start, heap_size);
+        }
     }
 
     /// Adds the given free memory block 'addr' to the front of the free list.
@@ -78,7 +80,11 @@ impl LinkedListAllocator {
     }
 
     /// Search a free block with the given size and alignment and remove it from the list.
-    fn find_free_block(&mut self, size: usize, align: usize) -> Option<(&'static mut ListNode, usize)> {
+    fn find_free_block(
+        &mut self,
+        size: usize,
+        align: usize,
+    ) -> Option<(&'static mut ListNode, usize)> {
         let mut current = &mut self.head;
 
         loop {
@@ -171,7 +177,7 @@ impl LinkedListAllocator {
         enum Decision {
             MergePredecessor,
             MergeSuccessor,
-            Advance
+            Advance,
         }
 
         let (size, _) = LinkedListAllocator::size_align(layout);
@@ -196,9 +202,7 @@ impl LinkedListAllocator {
             };
 
             match decision {
-                Decision::Advance => {
-                    prev = prev.next.as_mut().unwrap()
-                }
+                Decision::Advance => prev = prev.next.as_mut().unwrap(),
                 Decision::MergePredecessor => {
                     let current = prev.next.take().unwrap();
                     prev.next = current.next.take();
@@ -213,16 +217,16 @@ impl LinkedListAllocator {
             }
         }
 
-        unsafe { self.add_free_block(start as usize, total_size); }
+        unsafe {
+            self.add_free_block(start as usize, total_size);
+        }
     }
 }
 
 // Trait required by the Rust runtime for heap allocations
 unsafe impl GlobalAlloc for Locked<LinkedListAllocator> {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
-        unsafe {
-            self.lock().alloc(layout)
-        }
+        unsafe { self.lock().alloc(layout) }
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {

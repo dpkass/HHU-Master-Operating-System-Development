@@ -13,10 +13,10 @@
  * License: GPLv3
  */
 
-use core::arch::asm;
-use core::ptr;
 use crate::interrupt::dispatcher::dispatch_interrupt;
 use crate::library::once::Once;
+use core::arch::asm;
+use core::ptr;
 
 /// Static instance of the Interrupt Descriptor Table (IDT).
 /// Wrapped inside a Once, because Idt::new() is not const.
@@ -59,7 +59,7 @@ pub struct IdtEntry {
 #[repr(C, packed)]
 /// The IDT itself is just a packed array of 256 IDT entries.
 pub struct Idt {
-    entries: [IdtEntry; IDT_SIZE]
+    entries: [IdtEntry; IDT_SIZE],
 }
 
 #[repr(C, packed)]
@@ -75,7 +75,7 @@ impl IdtDescriptor {
     fn new(idt: &Idt) -> IdtDescriptor {
         IdtDescriptor {
             limit: (size_of::<Idt>() - 1) as u16, // Limit is the size of the IDT - 1
-            address: ptr::from_ref(idt) as u64 // Address just points to the beginning of the IDT
+            address: ptr::from_ref(idt) as u64,   // Address just points to the beginning of the IDT
         }
     }
 }
@@ -92,7 +92,7 @@ impl IdtEntry {
             options: 0b1_00_0_1110_000_0_0_000,
             offset_mid: (offset >> 0x10) as u16,
             offset_high: (offset >> 0x20) as u32,
-            reserved: 0
+            reserved: 0,
         }
     }
 
@@ -106,7 +106,9 @@ impl IdtEntry {
     /// The function must be marked as 'extern "x86-interrupt"'.
     /// This is only used for some CPU exceptions (e.g. Page Faults).
     /// See the OSDev wiki for a full list of exceptions: https://wiki.osdev.org/Exceptions
-    pub fn with_error_code(handler: extern "x86-interrupt" fn(InterruptStackFrame, error_code: u64)) -> IdtEntry {
+    pub fn with_error_code(
+        handler: extern "x86-interrupt" fn(InterruptStackFrame, error_code: u64),
+    ) -> IdtEntry {
         IdtEntry::new(handler as u64)
     }
 }
@@ -124,12 +126,15 @@ macro_rules! interrupt_handler {
         match $int_num {
             0x08 | 0x0a | 0x0b | 0x0c | 0x0d | 0x0e | 0x11 | 0x15 | 0x1d | 0x1e => {
                 // These interrupts push an error code onto the stack
-                extern "x86-interrupt" fn wrapper(stack_frame: InterruptStackFrame, error_code: u64) {
+                extern "x86-interrupt" fn wrapper(
+                    stack_frame: InterruptStackFrame,
+                    error_code: u64,
+                ) {
                     $handler($int_num, stack_frame, Some(error_code));
                 }
 
                 IdtEntry::with_error_code(wrapper)
-            },
+            }
             _ => {
                 // These interrupts do not push an error code onto the stack
                 extern "x86-interrupt" fn wrapper(stack_frame: InterruptStackFrame) {
@@ -403,7 +408,7 @@ impl Idt {
                 interrupt_handler!(0xfd, dispatch_interrupt),
                 interrupt_handler!(0xfe, dispatch_interrupt),
                 interrupt_handler!(0xff, dispatch_interrupt),
-            ]
+            ],
         }
     }
 

@@ -10,7 +10,7 @@ use core::arch::asm;
 
 /// Represents an I/O-port for reading and writing data.
 pub struct IoPort {
-    port: u16
+    port: u16,
 }
 
 impl IoPort {
@@ -18,7 +18,6 @@ impl IoPort {
     pub const fn new(port: u16) -> IoPort {
         IoPort { port }
     }
-
 
     /// Write a single byte to a port
     #[inline]
@@ -148,20 +147,26 @@ pub fn enable_int_nested(was_enabled: bool) {
 /// Set IE bit in RFLAGS
 #[inline]
 pub fn enable_int() {
-    unsafe { asm!("sti"); }
+    unsafe {
+        asm!("sti");
+    }
 }
 
 /// Clear IE bit in RFLAGS
 #[inline]
 pub fn disable_int() {
-    unsafe { asm!("cli"); }
+    unsafe {
+        asm!("cli");
+    }
 }
 
 /// Stop the CPU until an interrupt occurs
 #[inline]
 pub fn halt() {
     loop {
-        unsafe { asm!("hlt"); }
+        unsafe {
+            asm!("hlt");
+        }
     }
 }
 
@@ -184,7 +189,9 @@ pub fn get_flags() -> u64 {
 /// Execute a closure without interrupts
 #[inline]
 pub fn without_interrupts<F, R>(f: F) -> R
-where F: FnOnce() -> R{
+where
+    F: FnOnce() -> R,
+{
     let ie = disable_int_nested();
     let ret = f();
 

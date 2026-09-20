@@ -13,7 +13,7 @@
  * License: GPLv3
  */
 
-use core::ffi::{c_void, CStr};
+use core::ffi::{CStr, c_void};
 use core::ptr;
 
 /// The Multiboot2 magic number passed by the bootloader.
@@ -26,7 +26,7 @@ pub const MULTIBOOT2_MAGIC: u32 = 0x36d76289;
 pub struct BootInfo {
     total_size: u32,
     reserved: u32,
-    tags: [TagHeader; 0] // Flexible array member
+    tags: [TagHeader; 0], // Flexible array member
 }
 
 #[repr(u32)]
@@ -39,7 +39,7 @@ pub enum TagType {
     FramebufferInfo = 8,
     Efi64BitSystemTablePointer = 12,
     EfiBootServicesNotTerminated = 18,
-    Efi64BitImageHandlePointer = 20
+    Efi64BitImageHandlePointer = 20,
 }
 
 #[repr(C, packed)]
@@ -47,7 +47,7 @@ pub enum TagType {
 /// It contains the type and size of the tag.
 pub struct TagHeader {
     typ: TagType,
-    size: u32
+    size: u32,
 }
 
 #[repr(C, packed)]
@@ -56,7 +56,7 @@ pub struct TagHeader {
 /// which can be accessed via the `as_str()` method.
 pub struct CommandLineTag {
     header: TagHeader,
-    command_line: [u8; 0] // Flexible array member
+    command_line: [u8; 0], // Flexible array member
 }
 
 #[repr(C, packed)]
@@ -65,7 +65,7 @@ pub struct CommandLineTag {
 /// which can be accessed via the `as_str()` method.
 pub struct BootLoaderNameTag {
     header: TagHeader,
-    name: [u8; 0] // Flexible array member
+    name: [u8; 0], // Flexible array member
 }
 
 #[repr(C, packed)]
@@ -76,7 +76,7 @@ pub struct ModuleTag {
     header: TagHeader,
     start_address: u32,
     end_address: u32,
-    string: [u8; 0] // Flexible array member
+    string: [u8; 0], // Flexible array member
 }
 
 #[repr(u8)]
@@ -85,7 +85,7 @@ pub struct ModuleTag {
 pub enum FramebufferType {
     Indexed = 0,
     RGB = 1,
-    EGAText = 2
+    EGAText = 2,
 }
 
 #[repr(C, packed)]
@@ -98,28 +98,28 @@ pub struct FramebufferInfo {
     pub width: u32,
     pub height: u32,
     pub bpp: u8,
-    pub typ: FramebufferType
+    pub typ: FramebufferType,
 }
 
 #[repr(C, packed)]
 /// A Multiboot2 tag containing a pointer to the EFI 64-bit system table.
 pub struct Efi64BitSystemTableTag {
     header: TagHeader,
-    address: u64
+    address: u64,
 }
 
 #[repr(C, packed)]
 /// A Multiboot2 tag indicating that EFI boot services were not terminated.
 /// This does not contain any additional data. It is used as a flag.
 pub struct EfiBootServicesNotTerminatedTag {
-    header: TagHeader
+    header: TagHeader,
 }
 
 #[repr(C, packed)]
 /// A Multiboot2 tag containing a pointer to the EFI 64-bit image handle.
 pub struct Efi64BitImageHandleTag {
     header: TagHeader,
-    address: u64
+    address: u64,
 }
 
 impl BootInfo {

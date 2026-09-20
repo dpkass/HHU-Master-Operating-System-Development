@@ -9,7 +9,6 @@
 #![feature(abi_x86_interrupt)]
 #![feature(c_size_t)]
 #![feature(unsafe_cell_access)]
-
 // Silence compiler warnings.
 // This is done to avoid overwhelming compiler output when building the OS at the beginning.
 // As you move on with the course, the warnings for unused functions or parameters will become less relevant,
@@ -18,10 +17,6 @@
 #![allow(unreachable_code)]
 #![allow(unused_variables)]
 
-use alloc::collections::BTreeMap;
-use log::{debug, error, info, warn};
-use tar_no_std::TarArchiveRef;
-use uefi::mem::memory_map::MemoryMapOwned;
 use crate::allocator::global;
 use crate::device::framebuffer::Framebuffer;
 use crate::device::pic::PIC;
@@ -32,20 +27,24 @@ use crate::interrupt::dispatcher::init_interrupt_dispatcher;
 use crate::interrupt::idt::idt;
 use crate::library::bitmap::Bitmap;
 use crate::logger::Logger;
+use alloc::collections::BTreeMap;
+use log::{debug, error, info, warn};
+use tar_no_std::TarArchiveRef;
+use uefi::mem::memory_map::MemoryMapOwned;
 
 extern crate alloc;
 
 #[macro_use]
 mod device;
-mod library;
-mod logger;
-mod multiboot;
-mod demo;
 mod allocator;
 mod consts;
 mod coroutine;
+mod demo;
 mod filesystem;
 mod interrupt;
+mod library;
+mod logger;
+mod multiboot;
 mod thread;
 
 unsafe extern "C" {
@@ -82,8 +81,8 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
         .find_tag::<multiboot::FramebufferInfo>(multiboot::TagType::FramebufferInfo)
         .expect("Missing framebuffer info");
 
-    let framebuffer = Framebuffer::from_multiboot(framebuffer_info)
-        .expect("Failed to initialize framebuffer");
+    let framebuffer =
+        Framebuffer::from_multiboot(framebuffer_info).expect("Failed to initialize framebuffer");
 
     // Initialize the terminal for text output.
     // The terminal takes ownership of the framebuffer, so we cannot use it directly anymore after this point.
@@ -97,13 +96,17 @@ pub extern "C" fn main(multiboot_magic: u32, multiboot: &multiboot::BootInfo) ->
     let _ = exit_uefi_boot_services(multiboot);
 
     // Load the Global Descriptor Table (code in boot.asm)
-    unsafe { load_gdt(); }
+    unsafe {
+        load_gdt();
+    }
 
     // TODO: Call your demo code here.
     info!("Initializing heap allocator");
     global::init_allocator(consts::heap_start(), consts::HEAP_SIZE);
 
-    if let Some(cmdline) = multiboot.find_tag::<multiboot::CommandLineTag>(multiboot::TagType::CommandLine) {
+    if let Some(cmdline) =
+        multiboot.find_tag::<multiboot::CommandLineTag>(multiboot::TagType::CommandLine)
+    {
         info!("Applying boot options");
         handle_command_line_options(cmdline);
     } else {
@@ -193,7 +196,12 @@ fn exit_uefi_boot_services(multiboot: &multiboot::BootInfo) -> MemoryMapOwned {
     // Check if the bootloader terminated the EFI boot services.
     // The bootloader provides this information via a multiboot tag.
     // If this tag is not present, the boot services were terminated and we cannot proceed.
-    if multiboot.find_tag::<multiboot::EfiBootServicesNotTerminatedTag>(multiboot::TagType::EfiBootServicesNotTerminated).is_none() {
+    if multiboot
+        .find_tag::<multiboot::EfiBootServicesNotTerminatedTag>(
+            multiboot::TagType::EfiBootServicesNotTerminated,
+        )
+        .is_none()
+    {
         panic!("EFI boot services were terminated by the bootloader");
     }
 
@@ -201,27 +209,44 @@ fn exit_uefi_boot_services(multiboot: &multiboot::BootInfo) -> MemoryMapOwned {
     // The map_or_else() function takes two closures:
     // The first one is called if the tag is not found, causing a panic.
     // The second one is called if the tag is found, where we set the image handle and system table.
-    if let Some(image_handle_tag) = multiboot.find_tag::<multiboot::Efi64BitImageHandleTag>(multiboot::TagType::Efi64BitImageHandlePointer) {
+    if let Some(image_handle_tag) = multiboot.find_tag::<multiboot::Efi64BitImageHandleTag>(
+        multiboot::TagType::Efi64BitImageHandlePointer,
+    ) {
         // The tag is found, we can log the image handle address.
-        debug!("EFI image is located at: {:#x}", image_handle_tag.as_ptr() as usize);
+        debug!(
+            "EFI image is located at: {:#x}",
+            image_handle_tag.as_ptr() as usize
+        );
 
         // We use the `uefi` crate to communicate with the UEFI firmware.
         // For that, we first need to set the EFI image handle and system table pointers in the `uefi` crate.
         unsafe {
-            let image_handle = uefi::Handle::from_ptr(image_handle_tag.as_ptr()).expect("Failed to get EFI image handle");
+            let image_handle = uefi::Handle::from_ptr(image_handle_tag.as_ptr())
+                .expect("Failed to get EFI image handle");
             uefi::boot::set_image_handle(image_handle);
         }
 
         // Now we retrieve the EFI system table pointer from the multiboot information.
-        multiboot.find_tag::<multiboot::Efi64BitSystemTableTag>(multiboot::TagType::Efi64BitSystemTablePointer)
-            .map_or_else(|| {
-                // If the tag is not found, panic with an error message.
-                panic!("Missing EFI system table pointer tag");
-            },|efi_system_table_tag| {
-                // The tag is found, we can log the system table address and set it in the `uefi` crate.
-                debug!("EFI system table is located at: {:#x}", efi_system_table_tag.as_ptr() as usize);
-                unsafe { uefi::table::set_system_table(efi_system_table_tag.as_ptr()); }
-            });
+        multiboot
+            .find_tag::<multiboot::Efi64BitSystemTableTag>(
+                multiboot::TagType::Efi64BitSystemTablePointer,
+            )
+            .map_or_else(
+                || {
+                    // If the tag is not found, panic with an error message.
+                    panic!("Missing EFI system table pointer tag");
+                },
+                |efi_system_table_tag| {
+                    // The tag is found, we can log the system table address and set it in the `uefi` crate.
+                    debug!(
+                        "EFI system table is located at: {:#x}",
+                        efi_system_table_tag.as_ptr() as usize
+                    );
+                    unsafe {
+                        uefi::table::set_system_table(efi_system_table_tag.as_ptr());
+                    }
+                },
+            );
     } else {
         // If the tag is not found, panic with an error message.
         panic!("Missing EFI image handle pointer tag")

@@ -7,11 +7,6 @@
  * License: GPLv3
  */
 
-use alloc::boxed::Box;
-use alloc::collections::BTreeSet;
-use alloc::vec::Vec;
-use core::fmt::Display;
-use core::{fmt, ptr};
 use crate::allocator;
 use crate::device::pit::system_time;
 use crate::library::once::Once;
@@ -19,6 +14,11 @@ use crate::library::queue::LinkedQueue;
 use crate::library::spinlock::{Spinlock, SpinlockGuard};
 use crate::thread::idle_thread::idle_thread;
 use crate::thread::thread::Thread;
+use alloc::boxed::Box;
+use alloc::collections::BTreeSet;
+use alloc::vec::Vec;
+use core::fmt::Display;
+use core::{fmt, ptr};
 
 /// Number of supported thread priority levels, ranging from 0 to 10.
 pub const PRIORITY_LEVELS: u8 = 11;
@@ -94,7 +94,9 @@ impl Scheduler {
             terminated_tids: BTreeSet::new(),
         };
 
-        Scheduler { state: Spinlock::new(state) }
+        Scheduler {
+            state: Spinlock::new(state),
+        }
     }
 
     /// Get the ID of the currently active thread.
@@ -147,7 +149,10 @@ impl Scheduler {
     /// Suspend the active thread for at least the given duration and switch to the next ready thread.
     pub fn sleep(&self, duration_ms: usize) {
         if let Some(mut state) = self.try_lock_active_state() {
-            Self::switch_to_next(&mut state, CurrentThreadAction::SleepUntil(system_time() + duration_ms));
+            Self::switch_to_next(
+                &mut state,
+                CurrentThreadAction::SleepUntil(system_time() + duration_ms),
+            );
         }
     }
 
@@ -180,8 +185,12 @@ impl Scheduler {
 
         match action {
             CurrentThreadAction::Ready => Self::enqueue(state, current),
-            CurrentThreadAction::SleepUntil(wake_time) => state.sleeping_threads.push((wake_time, current)),
-            CurrentThreadAction::Join(target_tid) => state.joining_threads.push((target_tid, current)),
+            CurrentThreadAction::SleepUntil(wake_time) => {
+                state.sleeping_threads.push((wake_time, current))
+            }
+            CurrentThreadAction::Join(target_tid) => {
+                state.joining_threads.push((target_tid, current))
+            }
             CurrentThreadAction::Terminate => {
                 Self::wake_joined_threads(state, current_id);
                 state.terminated_tids.insert(current_id);
@@ -190,11 +199,11 @@ impl Scheduler {
         }
 
         let mut next = state
-              .ready_queues
-              .iter_mut()
-              .rev()
-              .find_map(|queue| queue.dequeue())
-              .expect("Scheduler has no ready thread");
+            .ready_queues
+            .iter_mut()
+            .rev()
+            .find_map(|queue| queue.dequeue())
+            .expect("Scheduler has no ready thread");
         let next_id = next.id();
         let next_ptr = ptr::from_mut(next.as_mut());
 
@@ -225,7 +234,8 @@ impl Scheduler {
         }
 
         if let Some(current) = state.active_thread.as_ref()
-            && current.id() == to_kill_id {
+            && current.id() == to_kill_id
+        {
             drop(state);
             self.exit();
         }
@@ -290,9 +300,9 @@ impl Scheduler {
     }
 
     fn try_lock_active_state(&self) -> Option<SpinlockGuard<'_, SchedulerState>> {
-        self.state.try_lock().filter(|state| {
-            state.initialized && !allocator::global::is_allocator_locked()
-        })
+        self.state
+            .try_lock()
+            .filter(|state| state.initialized && !allocator::global::is_allocator_locked())
     }
 }
 
