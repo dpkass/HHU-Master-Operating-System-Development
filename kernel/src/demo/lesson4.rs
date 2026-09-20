@@ -29,7 +29,8 @@ pub fn coroutine_demo() {
     co3.set_next(&mut co1);
 
     println!("Coroutine Demo:");
-    println!("This demo cannot be exited. Please reboot the system to get back to the menu.");
+    println!("Three coroutines explicitly switch after each counter update.");
+    println!("Reboot the system to return to the menu.\n");
     co1.start();
 }
 
@@ -88,6 +89,9 @@ pub fn cooperative_multithreading_demo() {
     for thread in threads { scheduler().ready(thread); }
 
     println!("Cooperative Multithreading Demo:");
+    println!("Five threads switch only when they explicitly yield the CPU.");
+    println!("They terminate one another in sequence.");
+    println!("Reboot the system to return to the menu.\n");
     scheduler().schedule();
 }
 
@@ -142,6 +146,9 @@ pub fn preemptive_multithreading_demo() {
     scheduler.ready(Thread::new(speaker_demo));
 
     println!("Preemptive Multithreading Demo:");
+    println!("Four counter threads rely on 10 ms PIT preemption while another plays audio.");
+    println!("The counter threads never explicitly yield the CPU.");
+    println!("Reboot the system to return to the menu.\n");
     scheduler.schedule();
 }
 

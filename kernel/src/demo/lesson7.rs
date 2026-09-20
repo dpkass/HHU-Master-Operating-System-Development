@@ -46,7 +46,9 @@ static PRIORITY_COUNTERS: [AtomicUsize; 4] = [
 pub fn sleep_demo() {
     terminal().lock().clear();
     println!("Scheduler Sleep Demo:");
-    println!("Each thread sleeps without blocking the others. Reboot to exit.\n");
+    println!("Three threads sleep for different intervals without blocking one another.");
+    println!("Each counter records wake-ups; wake time is the system time when it resumes.");
+    println!("Reboot the system to return to the menu.\n");
 
     let scheduler = scheduler();
     scheduler.ready(Thread::new(fast_sleeper));
@@ -79,7 +81,7 @@ fn sleeping_thread(interval_ms: usize, row: usize) {
         terminal.set_pos(5, row);
         print_terminal!(
             &mut terminal,
-            "Thread {}: {:<6} (interval: {} ms, time: {} ms)",
+            "Thread {}: {:<6} (interval: {} ms, wake time: {} ms)",
             tid,
             counter,
             interval_ms,
@@ -95,7 +97,8 @@ fn sleeping_thread(interval_ms: usize, row: usize) {
 pub fn join_demo() {
     terminal().lock().clear();
     println!("Scheduler Join Demo:");
-    println!("The waiting thread resumes after the worker terminates. Reboot to exit.\n");
+    println!("Two threads wait for a worker to terminate, then resume execution.");
+    println!("Reboot the system to return to the menu.\n");
 
     let scheduler = scheduler();
     let worker = Thread::new(join_worker);
@@ -176,7 +179,7 @@ pub fn priority_demo() {
     println!("Higher priorities run first; equal priorities alternate.");
     println!("Aging lets every waiting thread make progress.");
     println!("Counters are periodic snapshots of continuously running workers.");
-    println!("Reboot to exit.\n");
+    println!("Reboot the system to return to the menu.\n");
 
     let low = Thread::new_with_priority(low_priority_thread, LOW_PRIORITY);
     let medium_one = Thread::new_with_priority(medium_priority_thread_one, MEDIUM_PRIORITY);

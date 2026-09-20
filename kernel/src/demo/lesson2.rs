@@ -22,6 +22,9 @@ const REST_FREQUENCY: usize = 0;
 /// A simple heap demo, allocating and freeing memory on the heap.
 /// The allocator state is dumped before and after each operation.
 pub fn heap_demo() {
+    println!("Heap Allocator Demo:");
+    println!("Allocates and frees a Box and two vectors. Watch the free list split and merge.\n");
+
     allocator::global::dump_free_list();
     log::info!("Allocating Box");
     let num = Box::new(42);
@@ -51,7 +54,7 @@ pub fn heap_demo() {
 /// Play two melodies through the PC speaker, stopping when Escape is pressed.
 pub fn speaker_demo() {
     println!("PC Speaker Demo:");
-    println!("Press 'Esc' to stop playback.\n");
+    println!("Plays the Tetris theme followed by Aerodynamic. Press 'Esc' to stop.\n");
 
     for melody in [TETRIS_MELODY, AERODYNAMIC_MELODY] {
         if !play_melody(melody) {
