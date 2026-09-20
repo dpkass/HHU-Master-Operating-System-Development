@@ -14,7 +14,7 @@ filesystem, bitmap rendering, and a port of Peanut-GB, a Game Boy emulator.
 - `no_std` Rust kernel booted through UEFI and Multiboot2
 - Serial and framebuffer output with structured kernel logging
 - Spinlocks and heap allocation using bump and linked-list allocators
-- Keyboard, PC speaker, PIT, PIC, and PCI integration
+- Keyboard, PC speaker, PIT, and PIC integration
 - Interrupt dispatching and interrupt-driven keyboard input
 - Cooperative and preemptive multithreading on x86-64
 - TAR-based in-memory filesystem and 24-bit BMP rendering
