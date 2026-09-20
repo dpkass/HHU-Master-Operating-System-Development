@@ -1,4 +1,5 @@
 use crate::demo::{lesson1, lesson2, lesson4, lesson6, lesson7};
+use crate::device::terminal::terminal;
 use crate::library::input;
 
 pub fn run() {
@@ -17,6 +18,8 @@ pub fn run() {
 }
 
 fn run_selection() {
+    terminal().lock().clear();
+
     println!("Demo Menu:");
     println!("1. Text Demo");
     println!("2. Keyboard Demo");
@@ -32,24 +35,26 @@ fn run_selection() {
     println!("");
     println!("");
 
-    match input::read_char() {
-        '1' => lesson1::text_demo(),
-        '2' => lesson1::keyboard_demo(),
-        '3' => lesson2::heap_demo(),
-        '4' => lesson2::speaker_demo(),
-        '5' => match input::read_char() {
-            'a' => lesson4::coroutine_demo(),
-            'b' => lesson4::cooperative_multithreading_demo(),
-            'c' => lesson4::preemptive_multithreading_demo(),
-            _ => println!("Unknown Action"),
-        },
-        '6' => lesson6::peanut_gb::play("roms/2048.gb", Some("gameboy.sav")),
-        '7' => match input::read_char() {
-            'a' => lesson7::sleep_demo(),
-            'b' => lesson7::join_demo(),
-            'c' => lesson7::priority_demo(),
-            _ => println!("Unknown Action"),
-        },
+    let selection = input::read_char();
+    let sub_selection = match selection {
+        '5' | '7' => Some(input::read_char()),
+        _ => None,
+    };
+
+    terminal().lock().clear();
+
+    match (selection, sub_selection) {
+        ('1', _) => lesson1::text_demo(),
+        ('2', _) => lesson1::keyboard_demo(),
+        ('3', _) => lesson2::heap_demo(),
+        ('4', _) => lesson2::speaker_demo(),
+        ('5', Some('a')) => lesson4::coroutine_demo(),
+        ('5', Some('b')) => lesson4::cooperative_multithreading_demo(),
+        ('5', Some('c')) => lesson4::preemptive_multithreading_demo(),
+        ('6', _) => lesson6::peanut_gb::play("roms/2048.gb", Some("gameboy.sav")),
+        ('7', Some('a')) => lesson7::sleep_demo(),
+        ('7', Some('b')) => lesson7::join_demo(),
+        ('7', Some('c')) => lesson7::priority_demo(),
         _ => println!("Unknown Action"),
     }
 }
