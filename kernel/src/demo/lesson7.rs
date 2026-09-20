@@ -162,7 +162,7 @@ fn join_waiter(row: usize) {
         terminal_guard.set_pos(5, row);
         print_terminal!(
             &mut terminal_guard,
-            "Thread {} (Waiter): Resumed. Counter: {}",
+            "Thread {} (Waiter): Resumed. Counter: {:<12}",
             tid,
             counter
         );
